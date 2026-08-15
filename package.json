@@ -1,0 +1,24 @@
+{
+  "name": "geniushireaiproject",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aday altı mini oyun oynar; ürettiği davranış metrikleri HEXACO'nun altı boyutuna yansıtılır ve CV'ye iliştirilebilir bir karakter raporu çıkar.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build.js",
+    "test": "node test.js",
+    "db:kur": "node db-kur.js",
+    "ornek:kur": "node ornek-veri.js",
+    "ornek:sil": "node ornek-veri.js --sil",
+    "kalibrasyon": "node kal-ayarla.js",
+    "simulasyon": "node sim.js 1000 --yaz"
+  },
+  "devDependencies": {
+    "jsdom": "^30.0.1"
+  }
+}

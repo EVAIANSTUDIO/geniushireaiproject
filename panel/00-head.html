@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>GeniusHire — Kurum Paneli</title>
+<style>
+/* KABUK REGISTER (SOZLESME.md 2. ilke): açık, beyaz-mavi, kurumsal.
+   Sahne tokenleri (--void, --panel…) burada KULLANILMAZ — bu bir oyun değil,
+   bir belge yüzeyidir. */
+:root{
+  --bg:#f6f8fb; --surface:#ffffff; --ink:#16202e; --ink2:#5a6b80;
+  --line:#dbe3ee; --blue:#1f5fd6; --blue-soft:#e8f0fe;
+  --uyari:#a4590b; --uyari-soft:#fdf3e3; --iyi:#166534;
+  --r:10px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--blue)}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 64px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;letter-spacing:-.01em}
+.brand small{font-weight:500;color:var(--ink2)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+  padding:18px;margin-bottom:14px}
+h1{font-size:22px;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:16px;margin:0 0 10px;letter-spacing:-.01em}
+h3{font-size:14px;margin:18px 0 8px;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
+p{margin:0 0 10px}
+.muted{color:var(--ink2)}
+.small{font-size:13px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+label{display:block;font-size:13px;color:var(--ink2);margin:10px 0 4px}
+input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;
+  font:inherit;background:#fff;min-height:44px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:var(--blue);color:#fff;border:0;border-radius:8px;padding:11px 16px;
+  font:inherit;font-weight:600;cursor:pointer;min-height:44px}
+.btn.ghost{background:transparent;color:var(--blue);border:1px solid var(--line)}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);font-weight:600}
+tbody tr:hover{background:var(--blue-soft);cursor:pointer}
+.tag{display:inline-block;background:var(--blue-soft);color:var(--blue);
+  border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;margin:0 4px 4px 0}
+.tag.gri{background:#eef1f5;color:var(--ink2)}
+.tag.ornek{background:#fdf3e3;color:var(--uyari)}
+.bar{position:relative;height:8px;background:#eef1f5;border-radius:999px;overflow:hidden;min-width:90px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:999px}
+.skor{display:flex;align-items:center;gap:10px}
+.skor b{min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
+.notice{background:var(--uyari-soft);border:1px solid #f0dcb8;color:var(--uyari);
+  border-radius:8px;padding:11px 13px;font-size:13.5px;margin:0 0 10px}
+.notice.bilgi{background:var(--blue-soft);border-color:#cfe0fb;color:#173e86}
+.grid{display:grid;gap:12px}
+@media(min-width:720px){.grid.iki{grid-template-columns:1fr 1fr}}
+.dim{border:1px solid var(--line);border-radius:8px;padding:13px}
+.dim .ust{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.dim h4{margin:0;font-size:15px}
+.kalite{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin-top:8px}
+.sayfalama{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:14px}
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
