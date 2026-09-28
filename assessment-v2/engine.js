@@ -24,7 +24,8 @@ export function scenario(seed) {
       tasks.push({id:'p'+pi+'-t'+i,phase:p.id,at,kind,
         priority:pi===0?'normal':(i%3===1?'urgent':'normal'),
         lane:kind==='circle'?'A':'B',defect:defects[pi][order[i]],
-        optional:pi===2&&i===4,setback:pi===2&&i===1,
+        optional:(pi===2&&i===4)||(pi===4&&i===6),
+        setback:(pi===2&&i===1)||(pi===4&&i===3),
         fragile:pi===4&&i%2===0,complex:pi===2&&i>=2,
         deadline:Math.min(p.duration,at+(pi===0?8:pi===4?8:11))});
     }
@@ -193,8 +194,8 @@ export function extractFeatures(events,baseline) {
   const definitions={
     queuePlanning:['organize','full-control'],
     plannedExecution:['organize','full-control'],
-    setbackRecovery:['keep-going'],
-    optionalEngagement:['keep-going'],
+    setbackRecovery:['keep-going','full-control'],
+    optionalEngagement:['keep-going','full-control'],
     voluntaryInspection:['quality-check','full-control'],
     defectResolution:['quality-check','full-control'],
     contextualBoost:['full-control'],
