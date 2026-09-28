@@ -22,6 +22,8 @@ assert.equal(composition(a)[2].optional,1);
 assert.equal(composition(a)[2].setbacks,1);
 assert.equal(composition(a)[3].defects,3);
 assert.equal(composition(a)[4].fragile,4);
+assert.equal(composition(a)[4].optional,1);
+assert.equal(composition(a)[4].setbacks,1);
 assert.equal(a.tasks.filter(t=>t.phase==='quality-check'&&!t.defect).length,3);
 const store=memory(),session=createSession(store),run=new AssessmentRun(session,1847,{store});
 assert.equal(session.anonymous,true);
