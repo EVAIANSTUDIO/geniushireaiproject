@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {AssessmentRun,scenario,analyze,replay,createSession} from './engine.js';
+import {AssessmentRun,scenario,analyze,replay,createSession,extractFeatures,scoreFacets} from './engine.js';
 import {PHASES,VERSIONS} from './config.js';
 const memory=()=>({m:new Map(),getItem(k){return this.m.get(k)},setItem(k,v){this.m.set(k,v)}});
 const a=scenario(1847),b=scenario(1847),c=scenario(1848);
@@ -108,4 +108,42 @@ assert(suppressed(events.slice(0,5),{versions:VERSIONS}));
 assert(suppressed(events,{dropped:1,versions:VERSIONS}));
 assert(suppressed(events,{versions:{...VERSIONS,scoring_version:'wrong'}}));
 assert(suppressed([...events.slice(0,-1),{...events.at(-1),type:'run.error'}],{versions:VERSIONS}));
+
+// Controlled raw-event patterns: distinguish useful checking from indiscriminate
+// checking and evaluate Boost against the same task context.
+const heuristicQuality={valid:true,flags:[]};
+function inspectPattern(policy){
+  const trace=[];let seq=0;
+  const push=(type,phase,payload,at)=>trace.push({type,phase,payload,at,seq:++seq});
+  for(let i=0;i<4;i++){
+    const id='q'+i,defect=i%2===0,inspect=policy==='all'||(policy==='selective'&&defect);
+    push('task.spawn','quality-check',{task:id,defect},69+i);
+    push('task.assign','quality-check',{task:id},69+i+0.1);
+    if(inspect){push('task.inspect','quality-check',{task:id,foundDefect:defect},69+i+0.2);
+      if(defect)push('task.repair','quality-check',{task:id},69+i+0.3);}
+    push('task.complete','quality-check',{task:id,defect,inspected:inspect},69+i+0.4);
+  }
+  return scoreFacets(extractFeatures(trace,{valid:true,medianWait:0}),heuristicQuality).Perfectionism.signal;
+}
+const allChecks=inspectPattern('all'),selectiveChecks=inspectPattern('selective'),noChecks=inspectPattern('none');
+assert(allChecks<1,'inspect everything must not produce maximum Perfectionism');
+assert(selectiveChecks>allChecks,'defect detection without overchecking should be stronger');
+assert(noChecks<allChecks,'no checking should be weaker');
+function boostPattern(choice){
+  const trace=[];let seq=0;
+  const push=(type,payload,at)=>trace.push({type,phase:'full-control',payload,at,seq:++seq});
+  push('phase.start',{index:4},92);
+  push('task.spawn',{task:'safe',fragile:false,complex:false,deadline:9},93);
+  push('task.spawn',{task:'fragile',fragile:true,complex:false,deadline:9},93);
+  push('task.assign',{task:'fragile'},94);
+  if(choice==='fragile')push('task.boost',{task:'fragile',fragile:true,remaining:6.8},94.2);
+  push('task.assign',{task:'safe'},99);
+  if(choice==='safe')push('task.boost',{task:'safe',fragile:false,remaining:1.8},99.2);
+  return scoreFacets(extractFeatures(trace,{valid:true,medianWait:0}),heuristicQuality).Prudence.signal;
+}
+const noBoost=boostPattern('none'),safeBoost=boostPattern('safe'),fragileBoost=boostPattern('fragile');
+assert(noBoost<1,'never boosting must not produce maximum Prudence');
+assert(safeBoost>noBoost,'safe Boost under real time pressure can be rational');
+assert(safeBoost>fragileBoost,'fragile Boost and safe pressured Boost must differ');
+
 console.log('assessment-v2 v0.2: scenario composition, hidden state, five mechanics, feature trace, quality gates and exact replay passed');
