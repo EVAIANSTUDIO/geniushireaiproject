@@ -1,16 +1,23 @@
 import {AssessmentRun,createSession,readSession,analyze,replay} from './engine.js';
-import {PHASES} from './config.js';
 const $=id=>document.getElementById(id);
-let run=null,session=null,last=performance.now(),selected=null,debugOpen=false;
+let run=null,session=null,last=performance.now(),selected=null,debugOpen=false,lastSignature='';
 const dev=globalThis.__GH_ASSESSMENT_DEV__===true;
 if(dev) $('debug-toggle').hidden=false;
+let tutorialStep=0;
+for(const button of document.querySelectorAll('[data-tutorial-lane]'))button.onclick=()=>{
+  const correct=tutorialStep===0?'A':'B';
+  if(button.dataset.tutorialLane!==correct){$('tutorial-feedback').textContent='Bu türün masasına tekrar bak.';return;}
+  tutorialStep++;
+  if(tutorialStep===1){$('tutorial-prompt').textContent='□ dosyayı hangi masaya koyarsın?';$('tutorial-feedback').textContent='Tamam. Bir tane daha.';}
+  else{$('tutorial-prompt').textContent='Masa kuralı tamamlandı.';$('tutorial-feedback').textContent='Oyun başlayabilir.';$('start').disabled=false;}
+};
 function start(){
   const seed=Number($('seed').value);
   try{
     session=readSession()||createSession();
     run=new AssessmentRun(session,seed);
     localStorage.setItem('gh.v2.session',JSON.stringify(session));
-    selected=null;$('replay').disabled=true;last=performance.now();render();
+    selected=null;lastSignature='';$('replay').disabled=true;last=performance.now();render();
   }catch(e){$('status').textContent='Başlatılamadı: '+e.message;}
 }
 function act(type,id,extra){
@@ -18,11 +25,11 @@ function act(type,id,extra){
 }
 function taskNode(task){
   const card=document.createElement('article');
-  card.className='task'+(task.priority==='high'?' high':'')+(task.defect?' defect':'')+(selected===task.id?' selected':'');
+  card.className='task'+(task.priority==='urgent'?' high':'')+(selected===task.id?' selected':'');
   card.dataset.id=task.id;
   card.innerHTML='<strong></strong><small></small>';
-  card.querySelector('strong').textContent=task.priority==='high'?'● Öncelikli iş':'○ İş';
-  card.querySelector('small').textContent='Hedef: '+task.lane+' · #'+task.id;
+  card.querySelector('strong').textContent=(task.kind==='circle'?'○':'□')+' Dosya'+(task.priority==='urgent'?' · süreli':'')+(task.optional?' · bonus':'')+(task.fragile?' · hassas':'');
+  card.querySelector('small').textContent='#'+task.id+(task.complex?' · kapsamlı':'')+(task.inspected?(task.discovered?' · kusur bulundu':' · temiz'):'');
   if(task.state==='inbox') {
     card.draggable=true;
     card.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',task.id));
@@ -30,9 +37,22 @@ function taskNode(task){
     for(const lane of ['A','B']){
       const b=document.createElement('button');b.textContent='→ '+lane;b.onclick=()=>act('assign',task.id,{lane});card.append(b);
     }
+    if(run.phase.id!=='baseline'){
+      const up=document.createElement('button');up.textContent='↑ Yukarı';up.onclick=()=>act('reorder',task.id);card.append(up);
+    }
+  }else if(task.state==='setback'){
+    card.querySelector('small').textContent+=' · işlem geri döndü';
+    const retry=document.createElement('button');retry.textContent='Yeniden dene';retry.onclick=()=>act('retry',task.id);card.append(retry);
   }else{
     const inspect=document.createElement('button');inspect.textContent=task.inspected?'İncelendi':'İncele';inspect.disabled=!!task.inspected;inspect.onclick=()=>act('inspect',task.id);card.append(inspect);
-    const complete=document.createElement('button');complete.textContent='Tamamla';complete.onclick=()=>act('complete',task.id);card.append(complete);
+    if(task.discovered&&!task.repaired){
+      const repair=document.createElement('button');repair.textContent='Düzelt';repair.onclick=()=>act('repair',task.id);card.append(repair);
+    }
+    const complete=document.createElement('button');complete.textContent=run.time<task.readyAt?'Hazırlanıyor…':'Tamamla';complete.disabled=run.time<task.readyAt;complete.onclick=()=>act('complete',task.id);card.append(complete);
+    if(run.phase.id==='full-control'&&!task.boosted){
+      const boost=document.createElement('button');boost.textContent='⚡ Hızlandır';boost.onclick=()=>act('boost',task.id);card.append(boost);
+    }
+    if(task.boosted&&task.fragile)card.querySelector('small').textContent+=' · hızlandırma hasarı';
   }
   return card;
 }
@@ -48,6 +68,14 @@ function renderDebug(){
   $('debug-summary').textContent=`Session ${session.id} | Run ${run.record.id} | seed ${run.record.seed} | ${run.record.status} | versions ${pretty(run.record.versions)}`;
   $('raw').textContent=pretty(run.buffer.events);
   $('features').textContent=pretty(result.derived);
+  const trace=$('trace');trace.replaceChildren();
+  for(const phase of ['organize','keep-going','quality-check','full-control']){
+    const title=document.createElement('h3');title.textContent=phase;trace.append(title);
+    for(const [name,feature] of Object.entries(result.derived.features)){
+      const item=feature.byPhase[phase];if(!item)continue;
+      const line=document.createElement('p');line.textContent=`${name}: ${item.value??'—'} · evidence ${item.evidence} · event seq [${item.eventSeq.join(', ')}]`;trace.append(line);
+    }
+  }
   $('signals').textContent=pretty(Object.fromEntries(Object.entries(result.facets).map(([k,v])=>[k,v.signal])));
   $('confidence').textContent=pretty({quality:result.quality,facets:Object.fromEntries(Object.entries(result.facets).map(([k,v])=>[k,{confidence:v.confidence,evidence:v.evidence,status:v.status,reasons:v.reasons}]))});
 }
@@ -59,7 +87,8 @@ function render(){
     : `Tur ${run.phaseIndex+1}/5 · kalan ${Math.ceil(run.duration-s.time)} sn · gelen ${s.active.filter(t=>t.state==='inbox').length}`;
   $('bar').style.width=(s.time/run.duration*100)+'%';
   for(const lane of ['inbox','A','B']) $(lane).querySelector('.items').replaceChildren(
-    ...s.active.filter(t=>t.state==='inbox'?lane==='inbox':t.state==='assigned'&&t.laneChosen===lane).map(taskNode));
+    ...s.active.filter(t=>t.state==='inbox'?lane==='inbox':(t.state==='assigned'||t.state==='setback')&&t.laneChosen===lane)
+      .sort((a,b)=>(a.rank??a.at)-(b.rank??b.at)).map(taskNode));
   if(run.finished) {
     $('replay').disabled=false;
     localStorage.setItem('gh.v2.session',JSON.stringify(session));
@@ -68,7 +97,17 @@ function render(){
   renderDebug();
 }
 function loop(now){
-  if(run&&!run.finished){run.tick(Math.min(0.25,(now-last)/1000));render();}
+  if(run&&!run.finished){
+    run.tick(Math.min(0.25,(now-last)/1000));
+    const s=run.snapshot();
+    const signature=s.phase+'|'+s.active.map(t=>[t.id,t.state,t.rank,t.inspected,t.repaired,t.boosted,t.readyAt<=run.time].join(':')).join('|')+'|'+run.finished;
+    if(signature!==lastSignature){lastSignature=signature;render();}
+    else {
+      $('status').textContent=`Tur ${run.phaseIndex+1}/5 · kalan ${Math.ceil(run.duration-s.time)} sn · gelen ${s.active.filter(t=>t.state==='inbox').length}`;
+      $('bar').style.width=(s.time/run.duration*100)+'%';
+      if(debugOpen)renderDebug();
+    }
+  }
   last=now;requestAnimationFrame(loop);
 }
 $('start').onclick=start;
