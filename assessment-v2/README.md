@@ -1,4 +1,4 @@
-# Shared Assessment Foundation + Control Center v0.1
+# Shared Assessment Foundation + Control Center v0.2
 
 This is a separate, local ugly prototype beside the existing GH demo. No legacy scoring, signup, report, candidate or employer path is changed. Its heuristics are technical demonstration signals, **not validated psychometrics**.
 
@@ -13,10 +13,12 @@ Run with Node 22+: `node assessment-v2/server.cjs`, then open [localhost:8791](h
 
 The 120-second run uses Baseline (20s), Organize (24s), Keep It Going (24s), Quality Check (24s) and Full Control (28s). The game screen calls them numbered rounds. Seed controls all task generation and ordering, not a participant's actions. Replay reuses the recorded action timing plus seed and compares the entire event stream. Local storage retains `gh.v2.session`, per-run raw events and completed run snapshots. No network telemetry is sent.
 
+The unscored two-step tutorial teaches only ○ → A and □ → B; no session or events exist until Start. Baseline has simple sequential work. Organize has simultaneous waves and a reorder control. Keep It Going has a deterministic failed first attempt with retry, a longer job and an optional job. Quality Check mixes hidden defective and clean work; inspection and repair are optional actions. Full Control combines these with Boost: it removes processing time but damages visibly marked fragile work. The real defect bit remains in the scenario and raw event stream, while the gameplay snapshot hides it until inspection.
+
 ## Event contract and assessment
 
 Each raw event contains `event_version`, anonymous `session_id`, `run_id`, sequential `seq`, virtual run time `at`, phase, `type` and factual `payload`. A run contains the four requested version fields plus event version and seed. Scheduled task creation/expiry uses scenario time, independent of animation frame size.
 
-Quality gates suppress all facet signals on incomplete phases, too few actions, missing baseline, buffer overflow, persistence failure, technical error, version mismatch or invalid ordering. A valid run gets baseline-relative behavior features, then four config-driven `signal` values in [0,1] and evidence-dependent `confidence`. Confidence reflects event coverage only; it is **not** statistical validity. The numbers are intentionally provisional until a real validation study and scoring review.
+Quality gates suppress all facet signals on incomplete phases, too few actions, missing baseline, buffer overflow, persistence failure, technical error, version mismatch or invalid ordering. Baseline latency is collected for future normalization; the v0.2 features use event choices and outcomes instead of elapsed speed. Organization uses competing-work choices and reorder events, Diligence uses setback recovery and optional engagement, Perfectionism uses voluntary inspection and repair of discovered defects, and Prudence uses Boost in fragile/ordinary contexts. Correct routing, task completion and raw reaction speed alone do not feed these facets. Each feature includes phase-specific evidence and raw event sequence references in the development overlay. Scoring remains config-driven. Confidence reflects event coverage only; it is **not** statistical validity. The numbers are intentionally provisional until a real validation study and scoring review.
 
 This sprint stops before cross-game aggregation, domain profiles, professional tendencies and all other product flows.
