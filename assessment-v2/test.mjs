@@ -1,17 +1,23 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {AssessmentRun,scenario,analyze,replay,createSession,extractFeatures,scoreFacets} from './engine.js';
+import {AssessmentRun,scenario,analyze,replay,createSession,extractFeatures,scoreFacets,pressureContext} from './engine.js';
 import {PHASES,VERSIONS} from './config.js';
 const memory=()=>({m:new Map(),getItem(k){return this.m.get(k)},setItem(k,v){this.m.set(k,v)}});
 const a=scenario(1847),b=scenario(1847),c=scenario(1848);
 const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+const gameplay=readFileSync(new URL('./app.js',import.meta.url),'utf8');
 assert(!html.includes('kırmızı işleri önce')&&!html.includes('kontrol işaretli işi incele'));
 assert(html.includes('id="start" disabled')&&html.includes('id="tutorial"'));
+assert(gameplay.includes("task.qualitySensitivity==='critical'?' · kalite kritik'"));
+assert(gameplay.includes("task.pressure==='tight'")&&gameplay.includes('zaman daralıyor'));
 assert.deepEqual(a,b,'same seed');
 assert.notDeepEqual(a.tasks,c.tasks,'different seed');
 const composition=s=>PHASES.map(p=>{
   const ts=s.tasks.filter(t=>t.phase===p.id);
   return {n:ts.length,at:ts.map(t=>t.at),defects:ts.filter(t=>t.defect).length,
+    critical:ts.filter(t=>t.qualitySensitivity==='critical').length,
+    criticalDefects:ts.filter(t=>t.qualitySensitivity==='critical'&&t.defect).length,
+    normalDefects:ts.filter(t=>t.qualitySensitivity==='normal'&&t.defect).length,
     optional:ts.filter(t=>t.optional).length,setbacks:ts.filter(t=>t.setback).length,
     fragile:ts.filter(t=>t.fragile).length};
 });
@@ -21,6 +27,18 @@ assert.equal(composition(a)[0].defects,0);
 assert.equal(composition(a)[2].optional,1);
 assert.equal(composition(a)[2].setbacks,1);
 assert.equal(composition(a)[3].defects,3);
+assert.equal(composition(a)[3].criticalDefects,2);
+assert.equal(composition(a)[3].normalDefects,1);
+assert(a.tasks.some(t=>t.qualitySensitivity==='critical'&&!t.defect),'critical is not always defective');
+assert(a.tasks.some(t=>t.qualitySensitivity==='normal'&&t.defect),'normal is not always clean');
+for(let seed=1;seed<=32;seed++){
+  const jobs=scenario(seed).tasks.filter(t=>['quality-check','full-control'].includes(t.phase));
+  const critical=jobs.filter(t=>t.qualitySensitivity==='critical');
+  const normal=jobs.filter(t=>t.qualitySensitivity==='normal');
+  assert(critical.some(t=>!t.defect)&&normal.some(t=>t.defect));
+  assert(critical.filter(t=>t.defect).length/critical.length>
+    normal.filter(t=>t.defect).length/normal.length,'visible context must predict higher defect risk');
+}
 assert.equal(composition(a)[4].fragile,4);
 assert.equal(composition(a)[4].optional,1);
 assert.equal(composition(a)[4].setbacks,1);
@@ -44,10 +62,10 @@ for(const p of PHASES){
       assert.equal('lane' in visible,false,'answer not on gameplay snapshot');
       assert(run.action('assign',t.id,{lane:t.lane}));
       if(p.id==='quality-check'||p.id==='full-control'){
-        if(t.id.endsWith('0')||t.defect){
+        if(visible.qualitySensitivity==='critical'){
           assert(run.action('inspect',t.id));
           assert.equal(task(t.id).discovered,t.defect,'inspect reveals actual defect');
-          if(t.defect)assert(run.action('repair',t.id));
+          if(task(t.id).discovered)assert(run.action('repair',t.id));
         }
       }
       if(p.id==='full-control'&&!t.fragile)assert(run.action('boost',t.id));
@@ -83,6 +101,16 @@ assert(riskRun.action('assign',fragile.id,{lane:fragile.lane}));
 assert(riskRun.action('boost',fragile.id));
 assert(riskRun.action('complete',fragile.id));
 assert(riskRun.buffer.events.some(e=>e.type==='task.complete'&&e.payload.task===fragile.id&&e.payload.damaged));
+const pressureRun=new AssessmentRun({id:'pressure-case',runs:[]},1847,{store:null});
+pressureRun.tick(99.5);
+const safe=[...pressureRun.active.values()].find(t=>t.phase==='full-control'&&!t.fragile&&t.at===1);
+assert(safe);
+assert.equal(pressureRun.snapshot().active.find(t=>t.id===safe.id).pressure,'tight');
+assert(pressureRun.action('assign',safe.id,{lane:safe.lane}));
+assert(pressureRun.action('boost',safe.id));
+const pressureEvent=pressureRun.buffer.events.find(e=>e.type==='task.boost'&&e.payload.task===safe.id);
+assert.equal(pressureContext(pressureEvent.payload.remaining,safe.complex),'tight','scorer sees the same pressure as player');
+assert.equal(pressureRun.snapshot().active.find(t=>t.id===safe.id).pressure,'tight');
 for(const [facet,feature] of Object.entries({Organization:'queuePlanning',Diligence:'setbackRecovery',Perfectionism:'defectResolution',Prudence:'contextualBoost'})){
   assert.equal(typeof result.facets[facet].signal,'number',facet);
   assert(result.facets[facet].confidence>0,facet);
@@ -112,20 +140,25 @@ assert(suppressed([...events.slice(0,-1),{...events.at(-1),type:'run.error'}],{v
 // Controlled raw-event patterns: distinguish useful checking from indiscriminate
 // checking and evaluate Boost against the same task context.
 const heuristicQuality={valid:true,flags:[]};
-function inspectPattern(policy){
-  const trace=[];let seq=0;
+function inspectPattern(policy,defectIds=[0,1,2]){
+  const trace=[],selected=[];let seq=0;
   const push=(type,phase,payload,at)=>trace.push({type,phase,payload,at,seq:++seq});
-  for(let i=0;i<4;i++){
-    const id='q'+i,defect=i%2===0,inspect=policy==='all'||(policy==='selective'&&defect);
-    push('task.spawn','quality-check',{task:id,defect},69+i);
+  for(let i=0;i<6;i++){
+    const id='q'+i,qualitySensitivity=i%2===0?'critical':'normal';
+    const defect=defectIds.includes(i);
+    const inspect=policy==='all'||(policy==='selective'&&qualitySensitivity==='critical');
+    push('task.spawn','quality-check',{task:id,defect,qualitySensitivity},69+i);
     push('task.assign','quality-check',{task:id},69+i+0.1);
-    if(inspect){push('task.inspect','quality-check',{task:id,foundDefect:defect},69+i+0.2);
+    if(inspect){selected.push(id);push('task.inspect','quality-check',{task:id,foundDefect:defect},69+i+0.2);
       if(defect)push('task.repair','quality-check',{task:id},69+i+0.3);}
     push('task.complete','quality-check',{task:id,defect,inspected:inspect},69+i+0.4);
   }
-  return scoreFacets(extractFeatures(trace,{valid:true,medianWait:0}),heuristicQuality).Perfectionism.signal;
+  return {signal:scoreFacets(extractFeatures(trace,{valid:true,medianWait:0}),heuristicQuality).Perfectionism.signal,selected};
 }
-const allChecks=inspectPattern('all'),selectiveChecks=inspectPattern('selective'),noChecks=inspectPattern('none');
+const allChecks=inspectPattern('all').signal,selective=inspectPattern('selective');
+const selectiveChecks=selective.signal,noChecks=inspectPattern('none').signal;
+assert.deepEqual(selective.selected,inspectPattern('selective',[1,2,4]).selected,
+  'inspection choice must be invariant to hidden defect assignments');
 assert(allChecks<1,'inspect everything must not produce maximum Perfectionism');
 assert(selectiveChecks>allChecks,'defect detection without overchecking should be stronger');
 assert(noChecks<allChecks,'no checking should be weaker');
