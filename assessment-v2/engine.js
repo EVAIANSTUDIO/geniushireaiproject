@@ -11,19 +11,36 @@ export function seeded(seed) {
   let x = (Number(seed) >>> 0) || 1;
   return () => { x ^= x<<13; x ^= x>>>17; x ^= x<<5; return (x>>>0)/4294967296; };
 }
+// One factual time-pressure classification is shared by the gameplay cue and
+// the feature extractor. It does not encode any facet or score.
+export function pressureContext(remaining,complex=false) {
+  const rule=FEATURE_RULES.boost;
+  const processing=complex?rule.complexProcessing:rule.normalProcessing;
+  return remaining<=processing+rule.timeBuffer?'tight':'comfortable';
+}
 export function scenario(seed) {
   if (!Number.isInteger(Number(seed)) || Number(seed)<0 || Number(seed)>4294967295) throw Error('Seed must be a uint32');
   const rand=seeded(seed), tasks=[];
   const timing=[[1,5,9,13],[1,1,1,12,12,12],[1,4,7,10,15],[1,4,7,11,15,18],[1,1,4,8,12,16,20]];
-  const defects=[[false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false],[true,true,true,false,false,false],[true,true,false,false,false,false,false]];
   PHASES.forEach((p,pi)=>{
-    const order=timing[pi].map((_,i)=>i); // fixed composition; seeded Fisher-Yates below
-    for(let i=order.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+    const choose=(indices,n)=>{
+      const a=indices.slice();
+      for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+      return a.slice(0,n);
+    };
+    // Quality context is visible. Defects are seeded within each context:
+    // critical work has higher risk, but neither context reveals the answer.
+    const high=timing[pi].map((_,i)=>i).filter(i=>i%2===0);
+    const normal=timing[pi].map((_,i)=>i).filter(i=>i%2===1);
+    const defective=new Set(pi>=3?[
+      ...choose(high,2),...choose(normal,pi===3?1:0)
+    ]:[]);
     for(let i=0;i<timing[pi].length;i++) {
       const at=timing[pi][i],kind=rand()<0.5?'circle':'square';
       tasks.push({id:'p'+pi+'-t'+i,phase:p.id,at,kind,
         priority:pi===0?'normal':(i%3===1?'urgent':'normal'),
-        lane:kind==='circle'?'A':'B',defect:defects[pi][order[i]],
+        lane:kind==='circle'?'A':'B',defect:defective.has(i),
+        qualitySensitivity:pi>=3&&i%2===0?'critical':'normal',
         optional:(pi===2&&i===4)||(pi===4&&i===6),
         setback:(pi===2&&i===1)||(pi===4&&i===3),
         fragile:pi===4&&i%2===0,complex:pi===2&&i>=2,
@@ -81,7 +98,7 @@ export class AssessmentRun {
     if(this.finished)return;
     for(const task of this.scenario.tasks) if(task.phase===this.phase.id && task.at<=this.phaseTime && !this.spawned.has(task.id)){
       this.spawned.add(task.id);this.active.set(task.id,{...task,state:'inbox'});
-      this.telemetry.emit('task.spawn',this.time,this.phase.id,{task:task.id,kind:task.kind,priority:task.priority,lane:task.lane,defect:task.defect,optional:task.optional,setback:task.setback,fragile:task.fragile,complex:task.complex,deadline:task.deadline,at:task.at});
+      this.telemetry.emit('task.spawn',this.time,this.phase.id,{task:task.id,kind:task.kind,priority:task.priority,lane:task.lane,defect:task.defect,qualitySensitivity:task.qualitySensitivity,optional:task.optional,setback:task.setback,fragile:task.fragile,complex:task.complex,deadline:task.deadline,at:task.at});
     }
   }
   tick(delta) {
@@ -158,7 +175,10 @@ export class AssessmentRun {
     return this.result;
   }
   snapshot(){
-    const active=[...this.active.values()].map(({defect,lane,setback,...visible})=>({...visible}));
+    const active=[...this.active.values()].map(({defect,lane,setback,...visible})=>{
+      const remaining=Math.max(0,round(visible.deadline-this.phaseTime));
+      return {...visible,remaining,pressure:pressureContext(remaining,visible.complex)};
+    });
     return {time:this.time,phase:this.phase?.id,phaseTime:this.phaseTime,active,result:this.result};
   }
 }
@@ -230,22 +250,28 @@ export function extractFeatures(events,baseline) {
         source.push(...options.map(e=>e.seq),...assigns.filter(e=>e.payload.optional).map(e=>e.seq),...done.filter(e=>e.payload.optional).map(e=>e.seq));
       }
       if(name==='inspectionSelectivity'){
-        // Detection recall rewards checking relevant work; inspection precision
-        // prevents indiscriminate inspection of clean work from reaching 1.
+        // The choice is evaluated only against context visible when choosing.
+        // Hidden defect outcomes belong to defectResolution below.
         const eligible=new Set(assigns.map(e=>e.payload.task));
-        const defects=spawns.filter(e=>eligible.has(e.payload.task)&&e.payload.defect);
+        const critical=spawns.filter(e=>eligible.has(e.payload.task)&&e.payload.qualitySensitivity==='critical');
+        const normal=spawns.filter(e=>eligible.has(e.payload.task)&&e.payload.qualitySensitivity==='normal');
         const checked=inspects.filter(e=>eligible.has(e.payload.task));
-        const detected=new Set(checked.filter(e=>e.payload.foundDefect).map(e=>e.payload.task));
-        const recall=defects.length?detected.size/defects.length:0;
-        const precision=checked.length?detected.size/checked.length:0;
-        if(assigns.length)values=assigns.map(()=>round(FEATURE_RULES.inspection.recallWeight*recall+FEATURE_RULES.inspection.precisionWeight*precision));
+        const ids=new Set(checked.map(e=>e.payload.task));
+        const criticalRate=critical.length?critical.filter(e=>ids.has(e.payload.task)).length/critical.length:0;
+        const normalRate=normal.length?normal.filter(e=>ids.has(e.payload.task)).length/normal.length:0;
+        const selectivity=criticalRate*(1-FEATURE_RULES.inspection.normalOvercheckPenalty*normalRate);
+        if(assigns.length)values=assigns.map(()=>round(selectivity));
         source.push(...spawns.filter(e=>eligible.has(e.payload.task)).map(e=>e.seq),
           ...assigns.map(e=>e.seq),...checked.map(e=>e.seq));
       }
       if(name==='defectResolution'){
-        const discovered=inspects.filter(e=>e.payload.foundDefect);
-        values=discovered.map(e=>repairs.some(x=>x.payload.task===e.payload.task)?1:0);
-        source.push(...discovered.map(e=>e.seq),...repairs.map(e=>e.seq));
+        // Outcome evidence: after the choice, how many actual defects were
+        // found and fixed? This never labels an unseen choice as 'correct'.
+        const eligible=new Set(assigns.map(e=>e.payload.task));
+        const defects=spawns.filter(e=>eligible.has(e.payload.task)&&e.payload.defect);
+        values=defects.map(e=>inspects.some(x=>x.payload.task===e.payload.task&&x.payload.foundDefect)
+          &&repairs.some(x=>x.payload.task===e.payload.task)?1:0);
+        source.push(...defects.map(e=>e.seq),...inspects.filter(e=>e.payload.foundDefect).map(e=>e.seq),...repairs.map(e=>e.seq));
       }
       if(name==='contextualBoost'){
         const phaseStart=events.find(e=>e.type==='phase.start'&&e.phase===phase)?.at;
@@ -256,8 +282,7 @@ export function extractFeatures(events,baseline) {
           const fragile=!!job.payload.fragile;
           const remaining=boost?boost.payload.remaining:job.payload.deadline-(e.at-phaseStart);
           const rule=FEATURE_RULES.boost;
-          const processing=job.payload.complex?rule.complexProcessing:rule.normalProcessing;
-          const pressured=remaining<=processing+rule.timeBuffer;
+          const pressured=pressureContext(remaining,job.payload.complex)==='tight';
           // No boost on ordinary work is neutral; safe boost under actual
           // pressure is useful; a fragile boost carries a consequence.
           if(fragile)return [boost?rule.scores.fragileBoost:rule.scores.fragileWait];
