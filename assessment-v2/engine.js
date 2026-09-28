@@ -1,4 +1,4 @@
-import {PHASES, VERSIONS, SCORING, QUALITY} from './config.js';
+import {PHASES, VERSIONS, SCORING, QUALITY, FEATURE_RULES} from './config.js';
 
 const clamp = n => Math.max(0, Math.min(1, n));
 const median = a => { const v=[...a].sort((x,y)=>x-y); return v.length ? (v.length%2 ? v[v.length>>1] : (v[v.length/2-1]+v[v.length/2])/2) : null; };
@@ -196,7 +196,7 @@ export function extractFeatures(events,baseline) {
     plannedExecution:['organize','full-control'],
     setbackRecovery:['keep-going','full-control'],
     optionalEngagement:['keep-going','full-control'],
-    voluntaryInspection:['quality-check','full-control'],
+    inspectionSelectivity:['quality-check','full-control'],
     defectResolution:['quality-check','full-control'],
     contextualBoost:['full-control'],
     fragileRiskAvoidance:['full-control']
@@ -229,9 +229,18 @@ export function extractFeatures(events,baseline) {
         values=options.map(e=>done.some(x=>x.payload.task===e.payload.task)?1:assigns.some(x=>x.payload.task===e.payload.task)?0.5:0);
         source.push(...options.map(e=>e.seq),...assigns.filter(e=>e.payload.optional).map(e=>e.seq),...done.filter(e=>e.payload.optional).map(e=>e.seq));
       }
-      if(name==='voluntaryInspection'){
-        values=assigns.map(e=>inspects.some(x=>x.payload.task===e.payload.task)?1:0);
-        source.push(...assigns.map(e=>e.seq),...inspects.map(e=>e.seq));
+      if(name==='inspectionSelectivity'){
+        // Detection recall rewards checking relevant work; inspection precision
+        // prevents indiscriminate inspection of clean work from reaching 1.
+        const eligible=new Set(assigns.map(e=>e.payload.task));
+        const defects=spawns.filter(e=>eligible.has(e.payload.task)&&e.payload.defect);
+        const checked=inspects.filter(e=>eligible.has(e.payload.task));
+        const detected=new Set(checked.filter(e=>e.payload.foundDefect).map(e=>e.payload.task));
+        const recall=defects.length?detected.size/defects.length:0;
+        const precision=checked.length?detected.size/checked.length:0;
+        if(assigns.length)values=assigns.map(()=>round(FEATURE_RULES.inspection.recallWeight*recall+FEATURE_RULES.inspection.precisionWeight*precision));
+        source.push(...spawns.filter(e=>eligible.has(e.payload.task)).map(e=>e.seq),
+          ...assigns.map(e=>e.seq),...checked.map(e=>e.seq));
       }
       if(name==='defectResolution'){
         const discovered=inspects.filter(e=>e.payload.foundDefect);
@@ -239,13 +248,30 @@ export function extractFeatures(events,baseline) {
         source.push(...discovered.map(e=>e.seq),...repairs.map(e=>e.seq));
       }
       if(name==='contextualBoost'){
-        values=done.map(e=>e.payload.boosted?(e.payload.damaged?0:1):(e.payload.late?0.5:1));
-        source.push(...done.map(e=>e.seq),...boosts.map(e=>e.seq));
+        const phaseStart=events.find(e=>e.type==='phase.start'&&e.phase===phase)?.at;
+        const spawnById=new Map(spawns.map(e=>[e.payload.task,e]));
+        values=assigns.flatMap(e=>{
+          const job=spawnById.get(e.payload.task),boost=boosts.find(x=>x.payload.task===e.payload.task);
+          if(!job||!Number.isFinite(phaseStart))return [];
+          const fragile=!!job.payload.fragile;
+          const remaining=boost?boost.payload.remaining:job.payload.deadline-(e.at-phaseStart);
+          const rule=FEATURE_RULES.boost;
+          const processing=job.payload.complex?rule.complexProcessing:rule.normalProcessing;
+          const pressured=remaining<=processing+rule.timeBuffer;
+          // No boost on ordinary work is neutral; safe boost under actual
+          // pressure is useful; a fragile boost carries a consequence.
+          if(fragile)return [boost?rule.scores.fragileBoost:rule.scores.fragileWait];
+          if(pressured)return [boost?rule.scores.safePressuredBoost:rule.scores.safePressuredWait];
+          return [boost?rule.scores.safeOrdinaryBoost:rule.scores.safeOrdinaryWait];
+        });
+        source.push(...spawns.map(e=>e.seq),...assigns.map(e=>e.seq),
+          ...boosts.map(e=>e.seq),...done.map(e=>e.seq));
       }
       if(name==='fragileRiskAvoidance'){
-        const fragile=spawns.filter(e=>e.payload.fragile);
+        const fragile=spawns.filter(e=>e.payload.fragile&&assigns.some(x=>x.payload.task===e.payload.task));
         values=fragile.map(e=>boosts.some(x=>x.payload.task===e.payload.task)?0:1);
-        source.push(...fragile.map(e=>e.seq),...boosts.filter(e=>e.payload.fragile).map(e=>e.seq));
+        source.push(...fragile.map(e=>e.seq),...assigns.filter(e=>fragile.some(x=>x.payload.task===e.payload.task)).map(e=>e.seq),
+          ...boosts.filter(e=>e.payload.fragile).map(e=>e.seq));
       }
       byPhase[phase]={value:values.length?round(avg(values)):null,evidence:values.length,eventSeq:[...new Set(source)].sort((a,b)=>a-b)};
       samples.push(...values);
