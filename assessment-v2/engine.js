@@ -14,12 +14,19 @@ export function seeded(seed) {
 export function scenario(seed) {
   if (!Number.isInteger(Number(seed)) || Number(seed)<0 || Number(seed)>4294967295) throw Error('Seed must be a uint32');
   const rand=seeded(seed), tasks=[];
+  const timing=[[1,5,9,13],[1,1,1,12,12,12],[1,4,7,10,15],[1,4,7,11,15,18],[1,1,4,8,12,16,20]];
+  const defects=[[false,false,false,false],[false,false,false,false,false,false],[false,false,false,false,false],[true,true,true,false,false,false],[true,true,false,false,false,false,false]];
   PHASES.forEach((p,pi)=>{
-    for(let i=0,t=1;t<p.duration;t=1+(++i)*p.interval) {
-      const priority=rand()<0.38?'high':'normal';
-      tasks.push({id:'p'+pi+'-t'+i,phase:p.id,at:round(t),priority,
-        lane:rand()<0.5?'A':'B',defect:pi>=3 && rand()<0.42,
-        deadline:round(Math.min(p.duration,t+(priority==='high'?8:12)))});
+    const order=timing[pi].map((_,i)=>i); // fixed composition; seeded Fisher-Yates below
+    for(let i=order.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+    for(let i=0;i<timing[pi].length;i++) {
+      const at=timing[pi][i],kind=rand()<0.5?'circle':'square';
+      tasks.push({id:'p'+pi+'-t'+i,phase:p.id,at,kind,
+        priority:pi===0?'normal':(i%3===1?'urgent':'normal'),
+        lane:kind==='circle'?'A':'B',defect:defects[pi][order[i]],
+        optional:pi===2&&i===4,setback:pi===2&&i===1,
+        fragile:pi===4&&i%2===0,complex:pi===2&&i>=2,
+        deadline:Math.min(p.duration,at+(pi===0?8:pi===4?8:11))});
     }
   });
   return {seed:Number(seed)>>>0,version:VERSIONS.scenario_version,phases:PHASES.map(p=>({...p})),tasks};
@@ -73,7 +80,7 @@ export class AssessmentRun {
     if(this.finished)return;
     for(const task of this.scenario.tasks) if(task.phase===this.phase.id && task.at<=this.phaseTime && !this.spawned.has(task.id)){
       this.spawned.add(task.id);this.active.set(task.id,{...task,state:'inbox'});
-      this.telemetry.emit('task.spawn',this.time,this.phase.id,{task:task.id,priority:task.priority,lane:task.lane,defect:task.defect,deadline:task.deadline,at:task.at});
+      this.telemetry.emit('task.spawn',this.time,this.phase.id,{task:task.id,kind:task.kind,priority:task.priority,lane:task.lane,defect:task.defect,optional:task.optional,setback:task.setback,fragile:task.fragile,complex:task.complex,deadline:task.deadline,at:task.at});
     }
   }
   tick(delta) {
@@ -103,16 +110,41 @@ export class AssessmentRun {
     if(this.finished)return false;
     const task=this.active.get(taskId);
     if(!task || task.state==='done'||task.state==='expired')return false;
-    if(type==='assign' && task.state==='inbox'){
+    if(type==='reorder' && task.state==='inbox' && this.phase.id!=='baseline'){
+      const peers=[...this.active.values()].filter(t=>t.state==='inbox');
+      if(peers.length<2)return false;
+      const before=peers.sort((a,b)=>(a.rank??a.at)-(b.rank??b.at)).map(t=>t.id);
+      task.rank=Math.min(...peers.map(t=>t.rank??t.at))-1;
+      this.telemetry.emit('queue.reorder',this.time,this.phase.id,{task:task.id,before,after:[task.id,...before.filter(id=>id!==task.id)],priority:task.priority});
+    } else if(type==='assign' && task.state==='inbox'){
       const lane=extra.lane; if(!['A','B'].includes(lane))return false;
       const queue=[...this.active.values()].filter(t=>t.state==='assigned'&&t.laneChosen===lane).length;
-      task.state='assigned';task.laneChosen=lane;
-      this.telemetry.emit('task.assign',this.time,this.phase.id,{task:task.id,lane,expectedLane:task.lane,priority:task.priority,wait:round(this.phaseTime-task.at),queue});
+      task.state='assigned';task.laneChosen=lane;task.readyAt=this.time+(task.complex?3:1.5);
+      const peers=[...this.active.values()].filter(t=>t.state==='inbox');
+      this.telemetry.emit('task.assign',this.time,this.phase.id,{task:task.id,lane,expectedLane:task.lane,priority:task.priority,optional:task.optional,wait:round(this.phaseTime-task.at),queue,competing:peers.map(t=>({task:t.id,priority:t.priority})),planned:task.rank!==undefined});
     } else if(type==='inspect' && task.state==='assigned'){
-      task.inspected=true;this.telemetry.emit('task.inspect',this.time,this.phase.id,{task:task.id,defect:task.defect});
+      if(task.inspected)return false;
+      task.inspected=true;task.discovered=task.defect;
+      this.telemetry.emit('task.inspect',this.time,this.phase.id,{task:task.id,foundDefect:task.defect,optional:task.optional});
+    } else if(type==='repair' && task.state==='assigned' && task.inspected && task.defect && !task.repaired){
+      task.repaired=true;task.readyAt=Math.max(task.readyAt,this.time+1);
+      this.telemetry.emit('task.repair',this.time,this.phase.id,{task:task.id});
+    } else if(type==='retry' && task.state==='setback'){
+      task.state='assigned';task.readyAt=this.time+(task.complex?2:1);
+      this.telemetry.emit('task.retry',this.time,this.phase.id,{task:task.id});
+    } else if(type==='boost' && task.state==='assigned' && this.phase.id==='full-control' && !task.boosted){
+      task.boosted=true;task.readyAt=this.time;
+      this.telemetry.emit('task.boost',this.time,this.phase.id,{task:task.id,fragile:task.fragile,deadline:task.deadline,remaining:round(task.deadline-this.phaseTime),damaged:task.fragile});
     } else if(type==='complete' && task.state==='assigned'){
+      if(this.time+0.000001<task.readyAt)return false;
+      this.telemetry.emit('task.attempt',this.time,this.phase.id,{task:task.id});
+      if(task.setback&&!task.failedOnce){
+        task.failedOnce=true;task.state='setback';
+        this.telemetry.emit('task.setback',this.time,this.phase.id,{task:task.id,optional:task.optional});
+        return true;
+      }
       task.state='done';
-      this.telemetry.emit('task.complete',this.time,this.phase.id,{task:task.id,correctLane:task.laneChosen===task.lane,defect:task.defect,inspected:!!task.inspected,priority:task.priority,late:this.phaseTime>task.deadline});
+      this.telemetry.emit('task.complete',this.time,this.phase.id,{task:task.id,correctLane:task.laneChosen===task.lane,defect:task.defect,inspected:!!task.inspected,repaired:!!task.repaired,boosted:!!task.boosted,damaged:!!task.boosted&&task.fragile,optional:task.optional,priority:task.priority,late:this.phaseTime>task.deadline});
     } else return false;
     return true;
   }
@@ -124,7 +156,10 @@ export class AssessmentRun {
     this.result=analyze(this.buffer.events,{dropped:this.buffer.dropped,storageErrors:this.buffer.errors,versions:this.record.versions});
     return this.result;
   }
-  snapshot(){return {time:this.time,phase:this.phase?.id,phaseTime:this.phaseTime,active:[...this.active.values()],events:this.buffer.events,result:this.result};}
+  snapshot(){
+    const active=[...this.active.values()].map(({defect,lane,setback,...visible})=>({...visible}));
+    return {time:this.time,phase:this.phase?.id,phaseTime:this.phaseTime,active,result:this.result};
+  }
 }
 export function collectQuality(events,{dropped=0,storageErrors=[],versions}={}) {
   const flags=[];const phaseStarts=events.filter(e=>e.type==='phase.start').map(e=>e.phase);
@@ -153,25 +188,76 @@ export function normalizeBaseline(events) {
 // All behavior features are calculated from raw events. Null = no evidence.
 export function extractFeatures(events,baseline) {
   const play=events.filter(e=>e.phase!=='baseline');
-  const spawned=play.filter(e=>e.type==='task.spawn'),assigns=play.filter(e=>e.type==='task.assign');
-  const done=play.filter(e=>e.type==='task.complete'),inspections=play.filter(e=>e.type==='task.inspect');
-  const expired=play.filter(e=>e.type==='task.expire');
-  const high=assigns.filter(e=>e.payload.priority==='high');
-  const correct=done.filter(e=>e.payload.correctLane);
-  const defect=done.filter(e=>e.payload.defect);
-  const queue=assigns.filter(e=>e.payload.queue<2);
-  const relative=assigns.map(e=>e.payload.wait-baseline.medianWait);
-  const features={
-    priorityChoice:{value:high.length?round(high.filter(e=>e.payload.wait<=baseline.medianWait+3).length/high.length):null,evidence:high.length},
-    queueControl:{value:assigns.length?round(queue.length/assigns.length):null,evidence:assigns.length},
-    completionRate:{value:spawned.length?round(done.length/spawned.length):null,evidence:spawned.length},
-    recoveryRate:{value:expired.length?round(assigns.filter(e=>e.at>expired[0].at).length/Math.max(1,assigns.length)):0.5,evidence:expired.length||assigns.length},
-    qualityCare:{value:done.length?round(correct.filter(e=>!e.payload.defect||e.payload.inspected).length/done.length):null,evidence:done.length},
-    recheckRate:{value:defect.length?round(defect.filter(e=>e.payload.inspected).length/defect.length):null,evidence:defect.length},
-    riskAware:{value:high.length?round(high.filter(e=>e.payload.wait<=baseline.medianWait+2).length/high.length):null,evidence:high.length},
-    deliberation:{value:relative.length?round(avg(relative.map(n=>clamp(0.5+n/10)))):null,evidence:relative.length}
+  const of=(phase,type)=>play.filter(e=>e.phase===phase&&e.type===type);
+  const phases=['organize','keep-going','quality-check','full-control'];
+  const definitions={
+    queuePlanning:['organize','full-control'],
+    plannedExecution:['organize','full-control'],
+    setbackRecovery:['keep-going'],
+    optionalEngagement:['keep-going'],
+    voluntaryInspection:['quality-check','full-control'],
+    defectResolution:['quality-check','full-control'],
+    contextualBoost:['full-control'],
+    fragileRiskAvoidance:['full-control']
   };
-  return {features,counts:{spawned:spawned.length,assigned:assigns.length,completed:done.length,inspected:inspections.length,expired:expired.length},baseline};
+  const features={};
+  for(const [name,scope] of Object.entries(definitions)){
+    const byPhase={};const samples=[];
+    for(const phase of scope){
+      const spawns=of(phase,'task.spawn'),assigns=of(phase,'task.assign'),done=of(phase,'task.complete');
+      const reorders=of(phase,'queue.reorder'),setbacks=of(phase,'task.setback');
+      const retries=of(phase,'task.retry'),inspects=of(phase,'task.inspect');
+      const repairs=of(phase,'task.repair'),boosts=of(phase,'task.boost');
+      let values=[],source=[];
+      if(name==='queuePlanning'){
+        const opportunities=spawns.filter(e=>e.payload.priority==='urgent'&&spawns.some(x=>x!==e&&x.at===e.at));
+        values=opportunities.map(o=>{const r=reorders.find(e=>e.payload.task===o.payload.task);if(r){source.push(r.seq);return 1;}return 0.5;});
+        source.push(...opportunities.map(e=>e.seq));
+      }
+      if(name==='plannedExecution'){
+        const choices=assigns.filter(e=>e.payload.competing?.length);
+        values=choices.map(e=>e.payload.priority==='urgent'?1:e.payload.competing.some(x=>x.priority==='urgent')?0:0.5);
+        source.push(...choices.map(e=>e.seq));
+      }
+      if(name==='setbackRecovery'){
+        values=setbacks.map(e=>{const retried=retries.some(x=>x.payload.task===e.payload.task),finished=done.some(x=>x.payload.task===e.payload.task);return finished?1:retried?0.5:0;});
+        source.push(...setbacks.map(e=>e.seq),...retries.map(e=>e.seq),...done.filter(e=>setbacks.some(s=>s.payload.task===e.payload.task)).map(e=>e.seq));
+      }
+      if(name==='optionalEngagement'){
+        const options=spawns.filter(e=>e.payload.optional);
+        values=options.map(e=>done.some(x=>x.payload.task===e.payload.task)?1:assigns.some(x=>x.payload.task===e.payload.task)?0.5:0);
+        source.push(...options.map(e=>e.seq),...assigns.filter(e=>e.payload.optional).map(e=>e.seq),...done.filter(e=>e.payload.optional).map(e=>e.seq));
+      }
+      if(name==='voluntaryInspection'){
+        values=assigns.map(e=>inspects.some(x=>x.payload.task===e.payload.task)?1:0);
+        source.push(...assigns.map(e=>e.seq),...inspects.map(e=>e.seq));
+      }
+      if(name==='defectResolution'){
+        const discovered=inspects.filter(e=>e.payload.foundDefect);
+        values=discovered.map(e=>repairs.some(x=>x.payload.task===e.payload.task)?1:0);
+        source.push(...discovered.map(e=>e.seq),...repairs.map(e=>e.seq));
+      }
+      if(name==='contextualBoost'){
+        values=done.map(e=>e.payload.boosted?(e.payload.damaged?0:1):(e.payload.late?0.5:1));
+        source.push(...done.map(e=>e.seq),...boosts.map(e=>e.seq));
+      }
+      if(name==='fragileRiskAvoidance'){
+        const fragile=spawns.filter(e=>e.payload.fragile);
+        values=fragile.map(e=>boosts.some(x=>x.payload.task===e.payload.task)?0:1);
+        source.push(...fragile.map(e=>e.seq),...boosts.filter(e=>e.payload.fragile).map(e=>e.seq));
+      }
+      byPhase[phase]={value:values.length?round(avg(values)):null,evidence:values.length,eventSeq:[...new Set(source)].sort((a,b)=>a-b)};
+      samples.push(...values);
+    }
+    features[name]={value:samples.length?round(avg(samples)):null,evidence:samples.length,byPhase};
+  }
+  const counts=Object.fromEntries(['task.spawn','task.assign','task.complete','task.inspect','queue.reorder','task.setback','task.retry','task.boost'].map(type=>[type,play.filter(e=>e.type===type).length]));
+  const paceDiagnostic=Object.fromEntries(phases.map(phase=>{
+    const a=of(phase,'task.assign');
+    return [phase,{medianWaitDelta:baseline.valid&&a.length?round(median(a.map(e=>e.payload.wait))-baseline.medianWait):null,
+      evidence:a.length,eventSeq:a.map(e=>e.seq)}];
+  }));
+  return {features,counts,baseline,paceDiagnostic}; // diagnostic only; not a facet input
 }
 export function scoreFacets(derived,quality,config=SCORING) {
   const out={};
@@ -183,7 +269,7 @@ export function scoreFacets(derived,quality,config=SCORING) {
     }
     const signal=quality.valid&&weight>0?round(clamp(sum/weight)):null;
     const confidence=quality.valid&&weight>0?round(clamp(weight)*clamp(evidence/rule.minEvidence)):0;
-    out[facet]={signal,confidence,evidence:round(evidence),status:quality.valid?'heuristic_unvalidated':'suppressed',reasons:quality.flags};
+    out[facet]={signal,confidence,evidence:round(evidence),status:!quality.valid?'suppressed':weight>0?'heuristic_unvalidated':'insufficient_evidence',reasons:quality.flags};
   }
   return out;
 }
@@ -197,10 +283,10 @@ export function analyze(events,meta={}) {
 export function replay(recorded,seed,versions) {
   const session={id:recorded[0]?.session_id??'replay',runs:[]};
   const run=new AssessmentRun(session,seed,{store:null,runId:recorded[0]?.run_id??'replay'});
-  const actions=recorded.filter(e=>['task.assign','task.inspect','task.complete'].includes(e.type));
+  const actions=recorded.filter(e=>['task.assign','task.inspect','task.attempt','task.repair','task.retry','task.boost','queue.reorder'].includes(e.type));
   for(const e of actions) {
     run.tick(Math.max(0,e.at-run.time));
-    run.action(e.type.slice(5),e.payload.task,{lane:e.payload.lane});
+    run.action(e.type==='queue.reorder'?'reorder':e.type==='task.attempt'?'complete':e.type.slice(5),e.payload.task,{lane:e.payload.lane});
   }
   run.tick(run.duration-run.time);
   const canonical=e=>({type:e.type,at:e.at,phase:e.phase,payload:e.payload,seq:e.seq});
