@@ -1,5 +1,5 @@
 // Prototype constants. Each revision is immutable once runs have been recorded.
-export const VERSIONS = Object.freeze({game_version:'control-center-0.2.0',scenario_version:'cc-scenario-0.2.0',feature_version:'cc-features-0.2.1',scoring_version:'cc-scoring-0.2.1',event_version:'assessment-event-0.2.0'});
+export const VERSIONS = Object.freeze({game_version:'control-center-0.2.1',scenario_version:'cc-scenario-0.2.1',feature_version:'cc-features-0.2.2',scoring_version:'cc-scoring-0.2.2',event_version:'assessment-event-0.2.1'});
 export const PHASES = Object.freeze([
   {id:'baseline',label:'Baseline',duration:20,capacity:3},
   {id:'organize',label:'Organize',duration:24,capacity:4},
@@ -16,7 +16,7 @@ export const SCORING = Object.freeze({
   Prudence:{weights:{contextualBoost:0.8,fragileRiskAvoidance:0.2},minEvidence:3}
 });
 export const FEATURE_RULES = Object.freeze({
-  inspection:{recallWeight:0.55,precisionWeight:0.45},
+  inspection:{normalOvercheckPenalty:0.5},
   boost:{timeBuffer:1.5,normalProcessing:1.5,complexProcessing:3,
     scores:{fragileBoost:0,fragileWait:0.8,safePressuredBoost:1,
       safePressuredWait:0.25,safeOrdinaryBoost:0.5,safeOrdinaryWait:0.6}}
