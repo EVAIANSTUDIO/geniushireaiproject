@@ -28,8 +28,9 @@ function taskNode(task){
   card.className='task'+(task.priority==='urgent'?' high':'')+(selected===task.id?' selected':'');
   card.dataset.id=task.id;
   card.innerHTML='<strong></strong><small></small>';
-  card.querySelector('strong').textContent=(task.kind==='circle'?'○':'□')+' Dosya'+(task.priority==='urgent'?' · süreli':'')+(task.optional?' · bonus':'')+(task.fragile?' · hassas':'');
+  card.querySelector('strong').textContent=(task.kind==='circle'?'○':'□')+' Dosya'+(task.priority==='urgent'?' · süreli':'')+(task.optional?' · bonus':'')+(task.fragile?' · hassas':'')+(task.qualitySensitivity==='critical'?' · kalite kritik':'');
   card.querySelector('small').textContent='#'+task.id+(task.complex?' · kapsamlı':'')+(task.inspected?(task.discovered?' · kusur bulundu':' · temiz'):'');
+  if(task.pressure==='tight')card.querySelector('small').textContent+=' · zaman daralıyor';
   if(task.state==='inbox') {
     card.draggable=true;
     card.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',task.id));
@@ -100,7 +101,7 @@ function loop(now){
   if(run&&!run.finished){
     run.tick(Math.min(0.25,(now-last)/1000));
     const s=run.snapshot();
-    const signature=s.phase+'|'+s.active.map(t=>[t.id,t.state,t.rank,t.inspected,t.repaired,t.boosted,t.readyAt<=run.time].join(':')).join('|')+'|'+run.finished;
+    const signature=s.phase+'|'+s.active.map(t=>[t.id,t.state,t.rank,t.inspected,t.repaired,t.boosted,t.pressure,t.readyAt<=run.time].join(':')).join('|')+'|'+run.finished;
     if(signature!==lastSignature){lastSignature=signature;render();}
     else {
       $('status').textContent=`Tur ${run.phaseIndex+1}/5 · kalan ${Math.ceil(run.duration-s.time)} sn · gelen ${s.active.filter(t=>t.state==='inbox').length}`;
