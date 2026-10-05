@@ -1,0 +1,22 @@
+name: Assessment v2 checks
+on:
+  pull_request:
+    paths: ['assessment-v2/**', '.github/workflows/assessment-v2.yml']
+  push:
+    paths: ['assessment-v2/**', '.github/workflows/assessment-v2.yml']
+permissions:
+  contents: read
+jobs:
+  prototype:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '${{ matrix.node }}'
+      - run: node assessment-v2/test.mjs
+      - run: node assessment-v2/test-suite.mjs
+      - run: node assessment-v2/test-server.mjs

@@ -1,4 +1,6 @@
 import {PHASES, VERSIONS, SCORING, QUALITY, FEATURE_RULES} from './config.js';
+import {GAMES,adapterFeatures} from './registry.js';
+import {gameScenario,adapterAction} from './games.js';
 
 const clamp = n => Math.max(0, Math.min(1, n));
 const median = a => { const v=[...a].sort((x,y)=>x-y); return v.length ? (v.length%2 ? v[v.length>>1] : (v[v.length/2-1]+v[v.length/2])/2) : null; };
@@ -54,7 +56,7 @@ export function createSession(store=globalThis.localStorage) {
   store?.setItem('gh.v2.session',JSON.stringify(s)); return s;
 }
 export function readSession(store=globalThis.localStorage) {
-  try { const s=JSON.parse(store?.getItem('gh.v2.session')); return s?.anonymous && Array.isArray(s.runs)?s:null; } catch {return null;}
+  try { const s=JSON.parse(store?.getItem('gh.v2.session')); return s?.anonymous && typeof s.id==='string'&&s.id.length>0&&Array.isArray(s.runs)&&s.runs.every(r=>r&&typeof r==='object')?s:null; } catch {return null;}
 }
 export class EventBuffer {
   constructor(runId,store=globalThis.localStorage,max=10000) {this.key='gh.v2.events.'+runId;this.store=store;this.max=max;this.events=[];this.dropped=0;this.errors=[];}
@@ -74,16 +76,19 @@ export class Telemetry {
   constructor(session,run,buffer) {this.session=session;this.run=run;this.buffer=buffer;this.seq=0;}
   emit(type,at,phase,payload={}) {
     if(!Number.isFinite(at)||at<0||typeof type!=='string'||!payload||typeof payload!=='object'||Array.isArray(payload)) throw Error('Invalid event');
-    const event={event_version:VERSIONS.event_version,session_id:this.session.id,run_id:this.run.id,seq:++this.seq,at:round(at),phase,type,payload:structuredClone(payload)};
+    const event={event_version:this.run.versions.event_version,session_id:this.session.id,run_id:this.run.id,seq:++this.seq,at:round(at),phase,type,payload:structuredClone(payload)};
     this.buffer.append(event); return event;
   }
 }
 // Engine owns session/run/phase scheduling and telemetry. Game receives only a
 // scenario, current tasks and emit(action); it never sees facet configuration.
 export class AssessmentRun {
-  constructor(session,seed,{store=globalThis.localStorage,runId=uuid(),bufferMax=10000}={}) {
-    this.session=session;this.scenario=scenario(seed);
-    this.record={id:runId,session_id:session.id,seed:this.scenario.seed,versions:{...VERSIONS},status:'running',createdAt:new Date().toISOString()};
+  constructor(session,seed,{store=globalThis.localStorage,runId=uuid(),bufferMax=10000,gameId='control-center'}={}) {
+    if(gameId!=='control-center'&&!GAMES[gameId])throw Error('Unknown game');
+    this.gameId=gameId;this.definition=GAMES[gameId];
+    this.session=session;this.scenario=this.definition?gameScenario(seed,gameId,this.definition):scenario(seed);
+    this.world={coins:0,trust:0,work:0,energy:5,contacts:0,archives:0,people:{}};
+    this.record={id:runId,session_id:session.id,gameId,seed:this.scenario.seed,versions:{...(this.definition?.versions||VERSIONS)},status:'running',createdAt:new Date().toISOString()};
     session.runs.push(this.record);this.buffer=new EventBuffer(runId,store,bufferMax);
     this.telemetry=new Telemetry(session,this.record,this.buffer);
     this.time=0;this.phaseIndex=0;this.active=new Map();this.spawned=new Set();this.finished=false;
@@ -91,13 +96,17 @@ export class AssessmentRun {
     this.telemetry.emit('phase.start',0,'baseline',{index:0});
     this.sync();
   }
-  get phase(){return PHASES[this.phaseIndex];}
-  get phaseTime(){return this.time-PHASES.slice(0,this.phaseIndex).reduce((n,p)=>n+p.duration,0);}
-  get duration(){return PHASES.reduce((n,p)=>n+p.duration,0);}
+  get phase(){return this.scenario.phases[this.phaseIndex];}
+  get phaseTime(){return this.time-this.scenario.phases.slice(0,this.phaseIndex).reduce((n,p)=>n+p.duration,0);}
+  get duration(){return this.scenario.phases.reduce((n,p)=>n+p.duration,0);}
   sync() {
     if(this.finished)return;
     for(const task of this.scenario.tasks) if(task.phase===this.phase.id && task.at<=this.phaseTime && !this.spawned.has(task.id)){
       this.spawned.add(task.id);this.active.set(task.id,{...task,state:'inbox'});
+      if(this.definition){
+        this.telemetry.emit('opportunity.spawn',this.time,this.phase.id,{task:task.id,kind:task.kind,context:task.context??{},options:task.options.map(o=>o.id),variant:task.variant});
+        continue;
+      }
       this.telemetry.emit('task.spawn',this.time,this.phase.id,{task:task.id,kind:task.kind,priority:task.priority,lane:task.lane,defect:task.defect,qualitySensitivity:task.qualitySensitivity,optional:task.optional,setback:task.setback,fragile:task.fragile,complex:task.complex,deadline:task.deadline,at:task.at});
     }
   }
@@ -106,7 +115,7 @@ export class AssessmentRun {
     if(!Number.isFinite(delta)||delta<0) {this.error('invalid_clock');return;}
     const target=Math.min(this.duration,this.time+delta);
     while(!this.finished && this.time<target) {
-      const start=PHASES.slice(0,this.phaseIndex).reduce((n,p)=>n+p.duration,0);
+      const start=this.scenario.phases.slice(0,this.phaseIndex).reduce((n,p)=>n+p.duration,0);
       const boundary=start+this.phase.duration;
       const upcoming=this.scenario.tasks.filter(t=>t.phase===this.phase.id&&!this.spawned.has(t.id)).map(t=>start+t.at);
       const deadlines=[...this.active.values()].filter(t=>t.state!=='done'&&t.state!=='expired').map(t=>start+t.deadline);
@@ -114,17 +123,18 @@ export class AssessmentRun {
       this.time=Math.min(target,...next);
       this.sync();
       for(const task of this.active.values()) if(task.state!=='done'&&task.state!=='expired'&&this.phaseTime>=task.deadline) {
-        task.state='expired';this.telemetry.emit('task.expire',this.time,this.phase.id,{task:task.id});
+        task.state='expired';this.telemetry.emit(this.definition?'opportunity.skip':'task.expire',this.time,this.phase.id,{task:task.id});
       }
       if(this.time>=boundary) {
         this.telemetry.emit('phase.end',this.time,this.phase.id,{index:this.phaseIndex});
         this.active.clear();this.phaseIndex++;
-        if(this.phaseIndex===PHASES.length){this.finish();break;}
+        if(this.phaseIndex===this.scenario.phases.length){this.finish();break;}
         this.telemetry.emit('phase.start',this.time,this.phase.id,{index:this.phaseIndex});this.sync();
       }
     }
   }
   action(type,taskId,extra={}) {
+    if(this.definition)return adapterAction(this,type,taskId,extra);
     if(this.finished)return false;
     const task=this.active.get(taskId);
     if(!task || task.state==='done'||task.state==='expired')return false;
@@ -170,11 +180,12 @@ export class AssessmentRun {
   finish(){
     if(this.finished)return this.result;
     this.finished=true;this.record.status='finished';
-    this.telemetry.emit('run.end',this.time,PHASES.at(-1).id,{duration:this.time});
+    this.telemetry.emit('run.end',this.time,this.scenario.phases.at(-1).id,{duration:this.time});
     this.result=analyze(this.buffer.events,{dropped:this.buffer.dropped,storageErrors:this.buffer.errors,versions:this.record.versions});
     return this.result;
   }
   snapshot(){
+    if(this.definition)return {time:this.time,phase:this.phase?.id,phaseTime:this.phaseTime,active:[...this.active.values()].map(({options,detail,...t})=>({...structuredClone(t),detail:t.inspected?detail:null,options:options.map(({effect,...o})=>o)})),world:structuredClone(this.world),result:this.result};
     const active=[...this.active.values()].map(({defect,lane,setback,...visible})=>{
       const remaining=Math.max(0,round(visible.deadline-this.phaseTime));
       return {...visible,remaining,pressure:pressureContext(remaining,visible.complex)};
@@ -183,26 +194,31 @@ export class AssessmentRun {
   }
 }
 export function collectQuality(events,{dropped=0,storageErrors=[],versions}={}) {
+  const definition=Object.values(GAMES).find(g=>g.versions.game_version===versions?.game_version);
+  const expectedVersions=definition?.versions||VERSIONS;
+  const expectedPhases=definition?['baseline','round-0','round-1','round-2','round-3']:PHASES.map(p=>p.id);
   const flags=[];const phaseStarts=events.filter(e=>e.type==='phase.start').map(e=>e.phase);
-  const decisions=events.filter(e=>e.type==='task.assign'||e.type==='task.complete');
+  const decisions=events.filter(e=>definition?e.type==='opportunity.choose':e.type==='task.assign'||e.type==='task.complete');
   if(events.length<QUALITY.minEvents)flags.push('too_few_events');
   if(decisions.length<QUALITY.minDecisions)flags.push('too_few_decisions');
-  if(JSON.stringify(phaseStarts)!==JSON.stringify(PHASES.map(p=>p.id))||
+  if(JSON.stringify(phaseStarts)!==JSON.stringify(expectedPhases)||
      events[0]?.type!=='run.start'||events.at(-1)?.type!=='run.end')flags.push('incomplete_run');
+  if(definition&&JSON.stringify(events.filter(e=>e.type==='phase.end').map(e=>e.phase))!==JSON.stringify(expectedPhases))flags.push('incomplete_phases');
   if(dropped>QUALITY.maxDropped)flags.push('buffer_overflow');
   if(storageErrors.length)flags.push('storage_error');
   if(events.some(e=>e.type==='run.error'))flags.push('technical_error');
-  if(versions && Object.keys(VERSIONS).some(k=>versions[k]!==VERSIONS[k]))flags.push('version_mismatch');
+  if(versions && Object.keys(expectedVersions).some(k=>versions[k]!==expectedVersions[k]))flags.push('version_mismatch');
   for(let i=0;i<events.length;i++) {
     const e=events[i];
-    if(e.seq!==i+1||e.at<0||(i&&e.at<events[i-1].at)||e.event_version!==VERSIONS.event_version||
+    if(e.seq!==i+1||!Number.isFinite(e.at)||e.at<0||(i&&e.at<events[i-1].at)||e.event_version!==expectedVersions.event_version||
       e.session_id!==events[0].session_id||e.run_id!==events[0].run_id) {flags.push('invalid_event_sequence');break;}
   }
-  if(events.filter(e=>e.phase==='baseline'&&e.type==='task.assign').length<QUALITY.minBaselineSamples)flags.push('missing_baseline');
+  if(events.filter(e=>e.phase==='baseline'&&e.type===(definition?'baseline.tap':'task.assign')).length<QUALITY.minBaselineSamples)flags.push('missing_baseline');
+  if(definition&&expectedPhases.slice(1).some(p=>events.filter(e=>e.phase===p&&e.type==='opportunity.choose').length<2))flags.push('insufficient_phase_evidence');
   return {valid:flags.length===0,flags:[...new Set(flags)],events:events.length,decisions:decisions.length,phaseCoverage:new Set(phaseStarts).size,dropped};
 }
 export function normalizeBaseline(events) {
-  const samples=events.filter(e=>e.phase==='baseline'&&e.type==='task.assign').map(e=>e.payload.wait).filter(Number.isFinite);
+  const samples=events.filter(e=>e.phase==='baseline'&&['task.assign','baseline.tap'].includes(e.type)).map(e=>e.payload.wait).filter(Number.isFinite);
   const medianWait=median(samples);
   return {samples:samples.length,medianWait,valid:samples.length>=QUALITY.minBaselineSamples};
 }
@@ -327,21 +343,38 @@ export function scoreFacets(derived,quality,config=SCORING) {
 }
 export function analyze(events,meta={}) {
   const quality=collectQuality(events,meta),baseline=normalizeBaseline(events);
+  const definition=Object.values(GAMES).find(g=>g.versions.game_version===meta.versions?.game_version);
+  if(definition){
+    const generated=gameScenario(events[0]?.payload.seed,definition.id,definition);
+    const derived=adapterFeatures(events,definition.id,generated);
+    derived.baseline=baseline;
+    return {quality,baseline,derived,facets:scoreFacets(derived,quality,definition.scoring),versions:meta.versions};
+  }
   const derived=extractFeatures(events,baseline);
   return {quality,baseline,derived,facets:scoreFacets(derived,quality),versions:meta.versions??{...VERSIONS}};
 }
 // Replay reconstructs the *scenario and assessment* from a recorded event
 // stream. User input timing is copied as virtual time; raw events are compared.
 export function replay(recorded,seed,versions) {
+  try{return replayChecked(recorded,seed,versions);}catch{return {matches:false,reason:'invalid_recording'};}
+}
+function replayChecked(recorded,seed,versions) {
+  if(!Array.isArray(recorded)||!recorded.length||recorded[0]?.type!=='run.start')return {matches:false,reason:'invalid_recording'};
+  const definition=Object.values(GAMES).find(g=>g.versions.game_version===versions?.game_version);
+  const expected=definition?.versions||VERSIONS;
+  if(!versions||Object.keys(expected).some(k=>versions[k]!==expected[k]))return {matches:false,reason:'version_mismatch'};
   const session={id:recorded[0]?.session_id??'replay',runs:[]};
-  const run=new AssessmentRun(session,seed,{store:null,runId:recorded[0]?.run_id??'replay'});
-  const actions=recorded.filter(e=>['task.assign','task.inspect','task.attempt','task.repair','task.retry','task.boost','queue.reorder'].includes(e.type));
+  const run=new AssessmentRun(session,seed,{store:null,runId:recorded[0]?.run_id??'replay',gameId:definition?.id||'control-center'});
+  const adapterEvents={'baseline.tap':'choose','opportunity.choose':'choose','opportunity.inspect':'inspect','allocation.adjust':'allocate','lab.configure':'configure','lab.test':'choose','lab.save':null,'round.advance':'advance'};
+  const actions=recorded.filter(e=>['clock.pause','clock.resume'].includes(e.type)||(definition?Object.hasOwn(adapterEvents,e.type)&&adapterEvents[e.type]!==null:['task.assign','task.inspect','task.attempt','task.repair','task.retry','task.boost','queue.reorder'].includes(e.type)));
   for(const e of actions) {
     run.tick(Math.max(0,e.at-run.time));
-    run.action(e.type==='queue.reorder'?'reorder':e.type==='task.attempt'?'complete':e.type.slice(5),e.payload.task,{lane:e.payload.lane});
+    if(['clock.pause','clock.resume'].includes(e.type)){run.telemetry.emit(e.type,run.time,run.phase.id,e.payload);continue;}
+    if(definition)run.action(adapterEvents[e.type],e.payload.task,{option:e.type==='lab.test'?'test':e.payload.option,amount:e.payload.amount,field:e.payload.field,value:e.payload.value});
+    else run.action(e.type==='queue.reorder'?'reorder':e.type==='task.attempt'?'complete':e.type.slice(5),e.payload.task,{lane:e.payload.lane});
   }
   run.tick(run.duration-run.time);
-  const canonical=e=>({type:e.type,at:e.at,phase:e.phase,payload:e.payload,seq:e.seq});
+  const canonical=e=>({type:e.type,at:e.at,phase:e.phase,payload:e.payload,seq:e.seq,event_version:e.event_version,session_id:e.session_id,run_id:e.run_id});
   const same=JSON.stringify(run.buffer.events.map(canonical))===JSON.stringify(recorded.map(canonical));
   const result=analyze(run.buffer.events,{versions});
   return {matches:same,result,events:run.buffer.events,reason:same?null:'event_stream_mismatch'};

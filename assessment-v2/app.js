@@ -1,6 +1,8 @@
 import {AssessmentRun,createSession,readSession,analyze,replay} from './engine.js';
 const $=id=>document.getElementById(id);
 let run=null,session=null,last=performance.now(),selected=null,debugOpen=false,lastSignature='';
+let store=null,storageUnavailable=false,completionSaved=false;
+try{store=globalThis.localStorage;}catch{storageUnavailable=true;}
 const dev=globalThis.__GH_ASSESSMENT_DEV__===true;
 if(dev) $('debug-toggle').hidden=false;
 let tutorialStep=0;
@@ -12,14 +14,18 @@ for(const button of document.querySelectorAll('[data-tutorial-lane]'))button.onc
   else{$('tutorial-prompt').textContent='Masa kuralı tamamlandı.';$('tutorial-feedback').textContent='Oyun başlayabilir.';$('start').disabled=false;}
 };
 function start(){
+  if(run&&!run.finished)return;
   const seed=Number($('seed').value);
   try{
-    session=readSession()||createSession();
-    run=new AssessmentRun(session,seed);
-    localStorage.setItem('gh.v2.session',JSON.stringify(session));
+    session=readSession(store)||createSession(null);
+    run=new AssessmentRun(session,seed,{store});
+    if(storageUnavailable)run.buffer.errors.push('storage_unavailable');
+    persist('gh.v2.session',session);
+    completionSaved=false;$('start').disabled=true;$('next-game').hidden=true;
     selected=null;lastSignature='';$('replay').disabled=true;last=performance.now();render();
   }catch(e){$('status').textContent='Başlatılamadı: '+e.message;}
 }
+function persist(key,value){try{store?.setItem(key,JSON.stringify(value));}catch{run?.buffer.errors.push('storage_write_failed');}}
 function act(type,id,extra){
   if(run?.action(type,id,extra)) {selected=null;render();}
 }
@@ -92,13 +98,19 @@ function render(){
       .sort((a,b)=>(a.rank??a.at)-(b.rank??b.at)).map(taskNode));
   if(run.finished) {
     $('replay').disabled=false;
-    localStorage.setItem('gh.v2.session',JSON.stringify(session));
-    localStorage.setItem('gh.v2.run.'+run.record.id,JSON.stringify({record:run.record,events:run.buffer.events}));
+    $('start').disabled=false;$('next-game').hidden=false;
+    if(!completionSaved){
+      persist('gh.v2.session',session);
+      persist('gh.v2.run.'+run.record.id,{record:run.record,events:run.buffer.events});
+      run.result=analyze(run.buffer.events,{dropped:run.buffer.dropped,storageErrors:run.buffer.errors,versions:run.record.versions});
+      $('status').textContent=run.result.quality.valid?'Run tamamlandı · veri kalitesi geçti':'Run tamamlandı · veri kalitesi: '+run.result.quality.flags.join(', ');
+      completionSaved=true;
+    }
   }
   renderDebug();
 }
 function loop(now){
-  if(run&&!run.finished){
+  if(run&&!run.finished&&!document.hidden){
     run.tick(Math.min(0.25,(now-last)/1000));
     const s=run.snapshot();
     const signature=s.phase+'|'+s.active.map(t=>[t.id,t.state,t.rank,t.inspected,t.repaired,t.boosted,t.pressure,t.readyAt<=run.time].join(':')).join('|')+'|'+run.finished;
@@ -112,6 +124,7 @@ function loop(now){
   last=now;requestAnimationFrame(loop);
 }
 $('start').onclick=start;
+document.addEventListener('visibilitychange',()=>{last=performance.now();});
 $('replay').onclick=()=>{
   if(!run)return;
   const r=replay(run.buffer.events,run.record.seed,run.record.versions);
