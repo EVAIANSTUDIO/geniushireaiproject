@@ -8,7 +8,7 @@ try{
   const timeout=setTimeout(()=>reject(Error('server startup timed out')),10000);
   let output='';child.stdout.on('data',chunk=>{output+=chunk;const match=output.match(/http:\/\/127\.0\.0\.1:\d+/);if(match){clearTimeout(timeout);resolve(match[0]);}});child.on('error',reject);
  });
- for(const [path,expected]of [['/','text/html'],['/index.html','text/html'],['/suite.js','text/javascript'],['/games.js','text/javascript'],['/registry.js','text/javascript'],['/suite.css','text/css'],['/dev-flag.js','text/javascript']]){
+ for(const [path,expected]of [['/','text/html'],['/index.html','text/html'],['/suite.js','text/javascript'],['/scene.js','text/javascript'],['/games.js','text/javascript'],['/registry.js','text/javascript'],['/suite.css','text/css'],['/world.css','text/css'],['/retro.css','text/css'],['/dev-flag.js','text/javascript']]){
   const response=await fetch(address+path);assert.equal(response.status,200,path);assert(response.headers.get('content-type').startsWith(expected));assert(response.headers.get('content-security-policy')||path==='/dev-flag.js');
  }
  const head=await fetch(address+'/suite.css',{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');

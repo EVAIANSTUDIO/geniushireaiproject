@@ -1,6 +1,6 @@
-# GH AI V2.0 — Six-game assessment workshop v0.3
+# GH AI V2.0 — Retro 2.5D browser workshop v0.4
 
-This is a separate, local ugly prototype beside the existing GH demo. No legacy scoring, signup, report, candidate or employer path is changed. Its heuristics are technical demonstration signals, **not validated psychometrics**.
+This is a separate, playable browser prototype beside the existing GH demo. No legacy scoring, signup, report, candidate or employer path is changed. Its heuristics are technical demonstration signals, **not validated psychometrics**.
 
 Run with Node 22+: `node assessment-v2/server.cjs`, then open [localhost:8791](http://127.0.0.1:8791). On Windows, `assessment-v2/Baslat.bat` runs the same server. The root opens the six-game workshop; [index.html](http://127.0.0.1:8791/index.html) still opens the original Control Center.
 
@@ -15,6 +15,8 @@ Production order: Control Center → The Deal → Team Trouble → Social Pulse 
 
 The five new games are first mechanics prototypes, not validated assessments or final game designs. See [WORK-02.md](./WORK-02.md) for scope, verification, interpretation limits and the next Core Lock gate.
 
+The current presentation is a shared 2.5D world inspired by the isometric management/adventure visual language of 1990–2005 PC games. It is a responsive website experience for desktop, tablet and phone browsers, not a native mobile app. Scene objects/signs and accessible panels invoke the same gameplay actions. See [WORK-03.md](./WORK-03.md) for the visual pass and its limits.
+
 ## Boundaries
 
 - `config.js`: immutable version registry, phase settings, quality thresholds and explainable facet weights.
@@ -22,7 +24,8 @@ The five new games are first mechanics prototypes, not validated assessments or 
 - `app.js`: Control Center game input and dev inspection only. It emits actions; scoring lives in the engine.
 - `games.js`: five adapters with factual opportunities, resource consequences, named NPC state and Discovery Lab combinations. All use the existing AssessmentRun; no second telemetry/scoring engine.
 - `registry.js`: deeply frozen adapter versions, feature definitions and explicit provisional facet mappings.
-- `suite.html`, `suite.css`, `suite.js`: mobile workshop, unscored practice, input, local session progress, next-game navigation, raw JSON export and development inspection.
+- `suite.html`, `suite.css`, `suite.js`: responsive browser workshop, unscored practice, input, local session progress, next-game navigation, raw JSON export and development inspection.
+- `scene.js`, `world.css`, `retro.css`: shared lightweight isometric renderer, six places, animated characters/props, neutral audio feedback, scene action signs and adaptive web layouts.
 - `server.cjs`: loopback-only development server. It alone serves `dev-flag.js`, so the telemetry overlay is unavailable from a plain static deployment.
 
 The Control Center 120-second run uses Baseline (20s), Organize (24s), Keep It Going (24s), Quality Check (24s) and Full Control (28s). The game screen calls them numbered rounds. Seed controls all task generation and ordering, not a participant's actions. Replay reuses the recorded action timing plus seed and compares the entire event stream. Local storage retains `gh.v2.session`, per-run raw events and completed run snapshots. No network telemetry is sent.
