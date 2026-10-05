@@ -1,24 +1,32 @@
-# Shared Assessment Foundation + Control Center v0.2
+# GH AI V2.0 — Playable little worlds v0.5
 
-This is a separate, local ugly prototype beside the existing GH demo. No legacy scoring, signup, report, candidate or employer path is changed. Its heuristics are technical demonstration signals, **not validated psychometrics**.
+Six simple, finite games in a shared nostalgic 2.5D world. The product is a responsive website for desktop, tablet and phone browsers. The current pass replaces questionnaire-like choices with parcel transport, shop orders, parallel toy production, guest seating, route finding and colour mixing.
 
-Run with Node 22+: `node assessment-v2/server.cjs`, then open [localhost:8791](http://127.0.0.1:8791). Run checks with `node assessment-v2/test.mjs`.
+Run with Node 22+: `node assessment-v2/server.cjs`, then open [localhost:8791](http://127.0.0.1:8791). Windows launcher: `assessment-v2/Baslat.bat`. All six default hub links use the new gameplay. No build/install dependencies.
 
-## Boundaries
+Each game has a one-sentence goal, illustrated instructions, three chapters, visible progress, factual feedback and a completion. No timeout or loss. Mistakes can be retried. Scene objects and large tool buttons work with mouse or touch; DOM buttons also support keyboard input. Pause freezes gameplay time; hiding the browser tab pauses until resumed.
 
-- `config.js`: immutable version registry, phase settings, quality thresholds and explainable facet weights.
-- `engine.js`: anonymous session, run/phase runner, deterministic scenario, common telemetry contract, local event buffer, quality, baseline, features, scoring, confidence and replay.
-- `app.js`: Control Center game input and dev inspection only. It emits actions; scoring lives in the engine.
-- `server.cjs`: loopback-only development server. It alone serves `dev-flag.js`, so the telemetry overlay is unavailable from a plain static deployment.
+Checks:
+```sh
+node assessment-v2/test.mjs
+node assessment-v2/test-suite.mjs
+node assessment-v2/test-play.mjs
+node assessment-v2/test-server.mjs
+```
 
-The 120-second run uses Baseline (20s), Organize (24s), Keep It Going (24s), Quality Check (24s) and Full Control (28s). The game screen calls them numbered rounds. Seed controls all task generation and ordering, not a participant's actions. Replay reuses the recorded action timing plus seed and compares the entire event stream. Local storage retains `gh.v2.session`, per-run raw events and completed run snapshots. No network telemetry is sent.
+New gameplay records (`gh.play.*`) are separate from older assessment recordings (`gh.v2.*`). New mechanics intentionally produce **no personality or employment score**. They are not silently mapped to the previous HEXACO proxies. Rebuilding assessment opportunities inside the clearer gameplay requires new design and validation.
 
-The unscored two-step tutorial teaches only ○ → A and □ → B; no session or events exist until Start. Baseline has simple sequential work. Organize has simultaneous waves and a reorder control. Keep It Going has a deterministic failed first attempt with retry, a longer job and an optional job. Quality Check mixes hidden defective and clean work; inspection and repair are optional actions. Quality-critical context is visible and has higher defect risk, yet some critical jobs are clean and some normal jobs are defective. Full Control combines simultaneous work, setback/retry, optional work and hidden quality with Boost: it removes processing time but damages visibly marked fragile work. The real defect bit remains in the scenario and raw event stream, while the gameplay snapshot hides it until inspection. A visible "time is running out" cue uses the same pressure classification as Boost analysis.
+The previous assessment workshop remains at [assessment.html](http://127.0.0.1:8791/assessment.html); its Control Center is still [index.html](http://127.0.0.1:8791/index.html). Shared AssessmentRun, event buffer, scoring configuration, quality gates and original adapters remain unchanged. Legacy application/signup/report paths remain unchanged.
 
-## Event contract and assessment
+Files:
+- `play-core.js`: factual gameplay state/actions, timers, chapters and exact replay.
+- `play-scene.js`, `scene.js`: current public state rendered into the shared Canvas 2D world; no scoring imports.
+- `suite.html`, `suite.js`, `play.css`, `suite.css`, `world.css`, `retro.css`: responsive hub, game controls, instructions, progress, neutral audio and animation.
+- `assessment.html`, `assessment.js`, `index.html`, `app.js`, `engine.js`, `games.js`, `registry.js`, `config.js`: retained earlier assessment prototype.
+- `server.cjs`: loopback-only development server; no external network telemetry.
 
-Each raw event contains `event_version`, anonymous `session_id`, `run_id`, sequential `seq`, virtual run time `at`, phase, `type` and factual `payload`. A run contains the four requested version fields plus event version and seed. Scheduled task creation/expiry uses scenario time, independent of animation frame size.
+Candidate order: Control Center → Discovery Lab → The Deal → Team Trouble → Pressure Room → Social Pulse. Original production order remains separate.
 
-Quality gates suppress all facet signals on incomplete phases, too few actions, missing baseline, buffer overflow, persistence failure, technical error, version mismatch or invalid ordering. Baseline latency is collected for future normalization; the v0.2 features use event choices and outcomes instead of elapsed speed. Organization uses competing-work choices and reorder events; Diligence uses setback recovery and optional engagement. Perfectionism separates the inspection choice against visible quality sensitivity from later actual defect detection and repair. Prudence uses the visible fragile and time-pressure contexts for Boost decisions. Correct routing, task completion and raw reaction speed alone do not feed these facets. Each feature includes phase-specific evidence and raw event sequence references in the development overlay. Scoring remains config-driven. Confidence reflects event coverage only; it is **not** statistical validity. The numbers are intentionally provisional until a real validation study and scoring review.
+Current scope/acceptance, QA and limits: [WORK-04.md](./WORK-04.md). Earlier mechanics/measurement discussion: [WORK-02.md](./WORK-02.md). Earlier visual pass: [WORK-03.md](./WORK-03.md). Gameplay screenshot: `play-preview.jpg`.
 
-This sprint stops before cross-game aggregation, domain profiles, professional tendencies and all other product flows.
+This is a playable design prototype. No backend, accounts, employer tooling, cross-game personality aggregation or production deployment. Human first-time-player tests and actual device tests are still needed. No uncontrolled feature creep.
