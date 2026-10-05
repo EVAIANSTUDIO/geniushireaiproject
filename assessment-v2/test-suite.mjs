@@ -69,6 +69,9 @@ for(const gameId of Object.keys(GAMES)){
  const task=[...run2.active.values()][0];const before=run2.buffer.events.length;
  assert(!run2.action('choose',task.id,{option:'invalid'}));assert.equal(run2.buffer.events.length,before);
  assert.throws(()=>new AssessmentRun({id:'bad-seed',runs:[]},NaN,{store:null,gameId}));
+ const invalid=analyze([],{versions:run.record.versions});assert(!invalid.quality.valid);assert(Object.values(invalid.facets).every(f=>f.signal===null));
+ const duplicates=structuredClone(run.buffer.events);const first=duplicates.find(e=>e.type==='opportunity.choose');duplicates.splice(first.seq,0,structuredClone(first));duplicates.forEach((e,i)=>e.seq=i+1);
+ assert(!analyze(duplicates,{versions:run.record.versions}).quality.valid,'duplicate choices never inflate evidence');
  const paused=simulate(gameId,1847);
  const ev=structuredClone(paused.buffer.events);
  const insertAt=ev.findIndex(e=>e.type==='baseline.tap');

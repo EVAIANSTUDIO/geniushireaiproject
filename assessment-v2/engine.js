@@ -215,6 +215,13 @@ export function collectQuality(events,{dropped=0,storageErrors=[],versions}={}) 
   }
   if(events.filter(e=>e.phase==='baseline'&&e.type===(definition?'baseline.tap':'task.assign')).length<QUALITY.minBaselineSamples)flags.push('missing_baseline');
   if(definition&&expectedPhases.slice(1).some(p=>events.filter(e=>e.phase===p&&e.type==='opportunity.choose').length<2))flags.push('insufficient_phase_evidence');
+  if(definition){
+    const choices=events.filter(e=>['baseline.tap','opportunity.choose'].includes(e.type));
+    const distinct=new Set(choices.map(e=>e.payload.task));
+    if(distinct.size!==choices.length)flags.push('duplicate_choice');
+    if(expectedPhases.slice(1).some(p=>new Set(choices.filter(e=>e.phase===p).map(e=>e.payload.task)).size<2))flags.push('insufficient_phase_evidence');
+    if(events.at(-1)?.at!==120||events.some(e=>e.at>120))flags.push('invalid_duration');
+  }
   return {valid:flags.length===0,flags:[...new Set(flags)],events:events.length,decisions:decisions.length,phaseCoverage:new Set(phaseStarts).size,dropped};
 }
 export function normalizeBaseline(events) {
@@ -342,6 +349,14 @@ export function scoreFacets(derived,quality,config=SCORING) {
   return out;
 }
 export function analyze(events,meta={}) {
+  try{return analyzeChecked(events,meta);}catch{
+    const quality={valid:false,flags:['invalid_recording'],events:Array.isArray(events)?events.length:0,decisions:0,phaseCoverage:0,dropped:meta.dropped||0};
+    const definition=Object.values(GAMES).find(g=>g.versions.game_version===meta.versions?.game_version);
+    const baseline={samples:0,medianWait:null,valid:false},derived={features:{},counts:{},baseline};
+    return {quality,baseline,derived,facets:scoreFacets(derived,quality,definition?.scoring||SCORING),versions:meta.versions||{...VERSIONS}};
+  }
+}
+function analyzeChecked(events,meta={}) {
   const quality=collectQuality(events,meta),baseline=normalizeBaseline(events);
   const definition=Object.values(GAMES).find(g=>g.versions.game_version===meta.versions?.game_version);
   if(definition){
