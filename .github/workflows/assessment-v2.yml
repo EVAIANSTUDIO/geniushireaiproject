@@ -19,4 +19,5 @@ jobs:
           node-version: '${{ matrix.node }}'
       - run: node assessment-v2/test.mjs
       - run: node assessment-v2/test-suite.mjs
+      - run: node assessment-v2/test-play.mjs
       - run: node assessment-v2/test-server.mjs

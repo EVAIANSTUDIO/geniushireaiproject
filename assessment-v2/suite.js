@@ -1,142 +1,86 @@
-import {AssessmentRun,createSession,readSession,replay,analyze} from './engine.js';
-import {GAMES,CANDIDATE_ORDER} from './registry.js';
-import {LAB_MATERIALS,LAB_TOOLS,LAB_MOTIFS} from './games.js';
+import {PlayRun,PLAY_VERSION,ORDER,INFO,PARTS,GOODS,INTERESTS,MIXES,replayPlay} from './play-core.js';
 import {Diorama,THEMES,feedback,setSound} from './scene.js';
-const $=id=>document.getElementById(id);
-const dev=globalThis.__GH_ASSESSMENT_DEV__===true;
-const descriptions={
- 'control-center':['◈','Küçük bir operasyon merkezi. İşleri sırala, incele ve tamamla.','#e2ecd9'],
- 'discovery-lab':['✦','Malzemeleri birleştir, düzenekleri dene, yeni yollar keşfet.','#e9e0f2'],
- 'the-deal':['⬡','Paketleri sat, ortak kasayı paylaş ve vitrini hazırla.','#f3e9cf'],
- 'team-trouble':['⌘','Üç ekip arkadaşıyla aynı atölyeyi yönet.','#e5e8f5'],
- 'pressure-room':['◎','Belirsiz geçitlerde ilerle, göstergelere bak, yardım hattını kullan.','#f2dfd9'],
- 'social-pulse':['☷','Masalar arasında dolaş, ekip panosuna katıl, yeni bağlantılar kur.','#dcefeb']
-};
-let store=null,storageUnavailable=false;
-try{store=globalThis.localStorage;const key='gh.v2.storage-check';store.setItem(key,'1');store.removeItem(key);}catch{storageUnavailable=true;store=null;}
-let session=readSession(store),run=null,last=performance.now(),signature='',debugOpen=false,completedSaved=false,paused=false;
-const requested=new URLSearchParams(location.search).get('game');
-const gameId=GAMES[requested]?requested:null;
-const scene=gameId?new Diorama($('scene'),gameId):null;
-let soundOn=true;
-$('sound').onclick=()=>{soundOn=!soundOn;setSound(soundOn);$('sound').textContent=soundOn?'♫ Ses açık':'♫ Ses kapalı';$('sound').setAttribute('aria-label',soundOn?'Sesi kapat':'Sesi aç');$('sound').setAttribute('aria-pressed',String(soundOn));if(soundOn)feedback();};
-function completed(id){return session?.runs?.some(r=>r.gameId===id&&r.status==='finished')||id==='control-center'&&session?.runs?.some(r=>!r.gameId&&r.status==='finished');}
-for(const [i,id]of CANDIDATE_ORDER.entries()){
- const el=document.createElement('article');el.className='game-card';el.style.setProperty('--tint',descriptions[id][2]);
- const icon=document.createElement('div');icon.className='thumbnail';new Diorama(icon,id,{interactive:false});
- const copy=document.createElement('div');copy.className='game-copy';copy.append(node('span',`${String(i+1).padStart(2,'0')} / ${THEMES[id].name.toLocaleUpperCase('tr')}`,'game-number'));
- const title=document.createElement('h2');title.textContent=GAMES[id]?.title||'Control Center';
- const p=document.createElement('p');p.textContent=descriptions[id][1];
- const a=document.createElement('a');a.href=id==='control-center'?'./index.html':'./suite.html?game='+id;a.textContent=`${String(i+1).padStart(2,'0')} · ${completed(id)?'Yeniden oyna':'Keşfet'} →`;
- copy.append(title,p,a);el.append(icon,copy);$('game-grid').append(el);
+import {PlayScene,SYMBOLS} from './play-scene.js';
+const $=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
+const button=(text,fn,label)=>{const b=el('button',text);b.onclick=fn;if(label)b.setAttribute('aria-label',label);return b;};
+const id=new URLSearchParams(location.search).get('game'),gameId=INFO[id]?id:null;
+const blurbs={ 'control-center':'Bantlar çalışıyor! Şekilleri eşleştir, paketleri yerine ulaştır.','the-deal':'Müşterilerin siparişlerini hazırla, tezgâhını doldur.','team-trouble':'İki usta, üç parça. Birlikte rengârenk oyuncaklar üret.','social-pulse':'Misafirler geldi! Ortak ilgi alanlarına göre masaları canlandır.','pressure-room':'Işıkları topla, açılıp kapanan kapılardan yolunu bul.','discovery-lab':'İki damla renk, bir küçük mucize. Seranı çiçeklerle doldur.'};
+const demos={'control-center':'📦 ○ → ○   ·   📦 □ → □','the-deal':'💬 🍎🥖   →   🧺 🍎🥖   →   🪙','team-trouble':'▰ + ⚙ + ⚑ = 🧸','social-pulse':'🙂 ♫  →  ♫ 🪑🪑','pressure-room':'🚶 → ✦ → ✦ → ✦ → ↗','discovery-lab':'🟡 + 🔵 = 🟢 🌱'};
+let run=null,scene=null,paused=false,last=performance.now(),soundOn=true,lastSignature='',saved=false;
+let completions={};try{completions=JSON.parse(localStorage.getItem('gh.play.completed')||'{}');}catch{}
+for(const [i,g]of ORDER.entries()){
+ const card=el('article','','game-card'),thumb=el('div','','thumbnail');new Diorama(thumb,g,{interactive:false});const copy=el('div','','game-copy');copy.append(el('span',`${String(i+1).padStart(2,'0')} / ${THEMES[g].name.toLocaleUpperCase('tr')}`,'game-number'),el('h2',INFO[g].title),el('p',blurbs[g]));const link=el('a',completions[g]?'Yeniden oyna →':'Oyna →');link.href='./suite.html?game='+g;copy.append(link);card.append(thumb,copy);$('game-grid').append(card);
 }
-if(gameId){$('home').hidden=true;$('play').hidden=false;$('game-title').textContent=GAMES[gameId].title;$('game-description').textContent=descriptions[gameId][1];$('district').textContent=THEMES[gameId].name;$('game-count').textContent=`${CANDIDATE_ORDER.indexOf(gameId)+1} / 6 · Yaklaşık 2 dakika`;}
-if(dev){$('dev-toggle').hidden=false;$('dev-toggle').onclick=()=>{debugOpen=!debugOpen;$('debug').hidden=!debugOpen;renderDebug();};$('dev-close').onclick=()=>{debugOpen=false;$('debug').hidden=true;};}
-$('practice').onclick=()=>{$('practice-feedback').textContent='Işık yandı. Kontrol bu kadar basit.';$('start').disabled=false;scene?.burst('✦');feedback('test');};
-function start(){
- if(!gameId||run&&!run.finished)return;
- try{
-  session=readSession(store)||createSession(store);
-  run=new AssessmentRun(session,dev?Number($('seed').value):1847,{store,gameId});
-  run.record.presentation_version='retro-isometric-0.1';feedback('test');
-  if(storageUnavailable)run.buffer.errors.push('storage_unavailable');
-  persistSession();signature='';completedSaved=false;paused=false;$('pause').textContent='Duraklat';last=performance.now();
-  $('seed').disabled=true;$('tutorial').hidden=true;$('arena').hidden=false;$('finish').hidden=true;$('replay').disabled=true;render();
- }catch(e){$('practice-feedback').textContent='Başlatılamadı: '+e.message;}
-}
-function persistSession(){try{store?.setItem('gh.v2.session',JSON.stringify(session));}catch{run?.buffer.errors.push('session_storage_failed');}}
-function act(type,id,extra){if(!paused&&run?.action(type,id,extra)){signature='';scene.burst(type==='choose'?(extra?.option==='test'?'✦':'✓'):type==='inspect'?'?':'·');feedback(extra?.option==='test'?'test':type==='choose'?'complete':'tap');render();}}
-function node(tag,text,className){const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n;}
-function button(text,callback){const b=node('button',text);b.onclick=callback;return b;}
-function renderCard(task){
- const el=node('section','','card');el.append(node('span',task.kind==='baseline'?'Isınma · yalnızca kontrol ölçümü':'Atölye turu','pill'),node('h2',task.title),node('p',task.description));
- if(task.kind==='allocation'){
-  el.append(node('p',`Sen: ${task.allocation} jeton · Ekip arkadaşın: ${task.context.total-task.allocation} jeton`));
-  el.append(button('−',()=>act('allocate',task.id,{amount:task.allocation-1})),button('+',()=>act('allocate',task.id,{amount:task.allocation+1})));
+$('sound').onclick=()=>{soundOn=!soundOn;setSound(soundOn);$('sound').textContent=soundOn?'♫ Ses açık':'♫ Ses kapalı';$('sound').setAttribute('aria-pressed',String(soundOn));$('sound').setAttribute('aria-label',soundOn?'Sesi kapat':'Sesi aç');if(soundOn)feedback();};
+if(gameId){$('home').hidden=true;$('play').hidden=false;$('game-title').textContent=INFO[gameId].title;$('game-description').textContent=INFO[gameId].goal;$('district').textContent=THEMES[gameId].name;$('game-count').textContent=`${ORDER.indexOf(gameId)+1} / 6 dünya`;$('welcome-title').textContent=INFO[gameId].verb;$('how').textContent=INFO[gameId].intro;$('demo').textContent=demos[gameId];scene=new PlayScene($('scene'),gameId);$('scene-caption').textContent='Hazır olunca oyuna başla. Hedefini adım adım göstereceğiz.';}
+function start(){run=new PlayRun(gameId);paused=false;saved=false;last=performance.now();lastSignature='';$('welcome').hidden=true;$('hud').hidden=false;$('finish').hidden=true;$('export').hidden=true;$('replay').hidden=true;$('replay-status').textContent='';$('pause').textContent='Duraklat';feedback('test');render();}
+function act(type,value){if(!run||paused)return;const before=run.stats.completed;const valid=run.action(type,value);if(valid){feedback(run.stats.completed>before?'complete':'tap');if(run.stats.completed>before)scene.burst('✓');}render();}
+function tools(){
+ const w=run.world,buttons=[];const add=(text,type,value,label)=>{const b=button(text,()=>act(type,value),label);buttons.push(b);return b;};
+ if(gameId==='control-center'){const b=add('🔎 Kontrol et','inspect',null,'Seçili paketi kontrol et');b.disabled=run.selected===null||w.parcels[run.selected]?.checked;}
+ if(gameId==='social-pulse'&&run.selected!==null)add('← Misafir değiştir','cancel');
+ if(gameId==='the-deal'){GOODS.forEach((g,i)=>add(SYMBOLS.goods[i]+' '+g,'goods',i));add('Sepeti boşalt','clear');}
+ if(gameId==='team-trouble')PARTS.forEach((p,i)=>{const b=add(SYMBOLS.parts[i]+' '+p,'part',i);b.setAttribute('aria-pressed',String(w.part===i));});
+ if(gameId==='pressure-room'){
+  for(const [arrow,delta,label]of [['↖',-1,'Sol üste ilerle'],['↗',-4,'Sağ üste ilerle'],['↙',4,'Sol alta ilerle'],['↘',1,'Sağ alta ilerle']]){const to=w.player+delta,b=add(arrow,'move',to,label);b.disabled=run.time<w.movingUntil||to<0||to>15||Math.abs(to%4-w.player%4)+Math.abs(Math.floor(to/4)-Math.floor(w.player/4))!==1;}
+  const b=add('🔎 Kapılar','radar');b.setAttribute('aria-pressed',String(w.radar));
  }
- if(task.kind==='lab'){
-  el.append(node('p','Bugünün hedefi: '+task.context.goal));
-  const preview=node('div',`${LAB_MATERIALS[task.material]} → ${LAB_TOOLS[task.tool]} → ${LAB_MOTIFS[task.motif]}`,'lab-preview');preview.setAttribute('aria-label','Seçili düzenek');el.append(preview);
-  const selectors=node('div','','selectors');
-  for(const [field,label,items]of [['material','Malzeme',LAB_MATERIALS],['tool','Yöntem',LAB_TOOLS],['motif','Görünüm',LAB_MOTIFS]]){
-   selectors.append(node('p',label));items.forEach((name,value)=>{const b=button(name,()=>act('configure',task.id,{field,value}));b.setAttribute('aria-pressed',String(task[field]===value));selectors.append(b);});
-  }el.append(selectors);
-  if(task.outcome)el.append(node('p',`Son deneme: ${task.outcome.output} · güç ${task.outcome.intensity} · ${task.outcome.motif}. ${task.experiments.length} farklı düzenek denendi.`,'result'));
- }
- if(task.inspect){const b=button(task.inspected?'Ayrıntı açıldı':task.inspect,()=>act('inspect',task.id));b.disabled=task.inspected;el.append(b);if(task.detail)el.append(node('p',task.detail,'detail'));}
- const choices=node('div','','choices');
- for(const o of task.options){const b=button(o.label,()=>act('choose',task.id,{option:o.id}));if(task.kind==='lab'&&o.id==='save')b.disabled=!task.experiments.some(e=>e.key===`${task.material}:${task.tool}:${task.motif}`);choices.append(b);}el.append(choices);return el;
+ if(gameId==='discovery-lab'){['Sarı','Mavi','Kırmızı'].forEach((c,i)=>{const b=add(['🟡','🔵','🔴'][i]+' '+c,'drop',i);b.setAttribute('aria-pressed',String(w.drops.includes(i)));b.disabled=!!w.mixingUntil;});const b=add('Karıştır ✦','mix');b.disabled=w.drops.length!==2||!!w.mixingUntil;}
+ return buttons;
 }
-function renderDebug(){
- if(!dev||!run||!debugOpen)return;
- const result=run.result||analyze(run.buffer.events,{versions:run.record.versions,dropped:run.buffer.dropped,storageErrors:run.buffer.errors});
- $('debug-data').textContent=JSON.stringify({record:run.record,result,events:run.buffer.events},null,2);
-}
-function sceneActions(task){
- if(!task||task.state!=='inbox')return [];
- const actions=[];
- if(task.kind==='baseline')return [{x:375,y:290,text:'● Işığı yak',label:'● Yak · sahnede seç',callback:()=>act('choose',task.id,{option:'tap'})}];
- if(task.kind==='allocation'){
-  actions.push({x:255,y:353,text:`Sen ${task.allocation} · +1`,label:'Kendi kasana bir jeton taşı',disabled:task.allocation>=task.context.total,callback:()=>act('allocate',task.id,{amount:task.allocation+1})},{x:449,y:354,text:`Ekip ${task.context.total-task.allocation} · +1`,label:'Ekip kasasına bir jeton taşı',disabled:task.allocation<=0,callback:()=>act('allocate',task.id,{amount:task.allocation-1})},{x:356,y:410,text:'Paylaş',label:'Paylaşımı gönder · sahnede seç',callback:()=>act('choose',task.id,{option:'allocate'})});return actions;
+function actions(){
+ const w=run.world,result=[];const add=(text,label,type,value,x,y,z=0,extra={})=>{result.push({...scene.point(x,y,z),text,label,callback:()=>act(type,value),...extra});};
+ const at=(text,label,type,value,x,y,extra={})=>result.push({text,label,x,y,callback:()=>act(type,value),...extra});
+ if(gameId==='control-center'){
+  w.parcels.filter(p=>p.state==='waiting').forEach(p=>at(`${p.id+1} ${p.shape?'□':'○'}${p.fragile?' !':''}`,`Paket ${p.id+1}: ${p.shape?'kare':'daire'}${p.fragile?', kırılacak':''}${p.urgent?', öncelikli':''}`,'select',p.id,180+p.id%3*180,410,{selected:run.selected===p.id}));
+  for(let i=0;i<2;i++)at(i?'□ Gönder':'○ Gönder',i?'Kare istasyonuna gönder':'Daire istasyonuna gönder','lane',i,340+i*190,270+i*50,{disabled:run.selected===null||w.lanes[i]!==null});
  }
- if(task.kind==='lab'){
-  LAB_MATERIALS.forEach((text,value)=>actions.push({x:225+value*89,y:396,text:(task.material===value?'▸ ':'')+text,small:true,label:text+' malzemesini sahnede seç',callback:()=>act('configure',task.id,{field:'material',value})}));
-  actions.push({x:360,y:268,text:'✦ Dene',label:'Düzeneği dene · sahnede seç',callback:()=>act('choose',task.id,{option:'test'})});return actions;
+ if(gameId==='the-deal'){
+  w.orders.filter(o=>o.state==='waiting').forEach((o,i)=>at(o.items.map(x=>SYMBOLS.goods[x]).join('')+' ↗',`Müşteri ${o.id+1}: ${o.items.map(x=>GOODS[x]).join(' ve ')} siparişini teslim et`,'serve',o.id,265+i*225,180));
+  GOODS.forEach((g,i)=>at(SYMBOLS.goods[i],g+' ürününü sepete koy','goods',i,180+i*180,410,{disabled:w.bag.length===2}));
  }
- const short={disclose:'Notu paylaş',omit:'Satışı tamamla',small:'Küçük pay',half:'Yarım pay',all:'Tüm pay',joint:'Ortak imza',solo:gameId==='the-deal'?'Kendi imzam':'Tek başıma',partner:'Ekip imzası',return:'Birlikte devam',alone:'Tek başıma',direct:'Açık konuş',soft:'Birlikte ayır',sharp:'Devral',own:'Kendi yolum',other:'Ekip yolu',combine:'Birleştir',wait:'Bekle',take:'Devral',help:'Destek ol',brief:'Küçük işaret',express:'Öneri ekle',observe:'İzle',initiate:'Sohbet başlat',group:'Grup masası',pair:'İkili sohbet',join:'Katıl',quiet:'Sakin mola',safe:'Güvenli geçit',risk:'Değişken geçit',continue:'Güvenli devam',pause:'Mola',helper:'Yardım hattı',independent:'Kendi çözümüm',support:'Yanına uğra',work:'Sıradaki iş'};
- task.options.forEach((o,i)=>{
-  const gate=gameId==='pressure-room'&&['round-0','round-1'].includes(task.phase);
-  const x=gate?(['safe','continue'].includes(o.id)?255:o.id==='risk'?463:360):task.options.length===2?250+i*220:210+i*150;
-  actions.push({x,y:gate&&o.id!=='pause'?329:394,text:short[o.id]||o.label.slice(0,18),label:o.label+' · sahnede seç',callback:()=>act('choose',task.id,{option:o.id})});
- });
- return actions;
+ if(gameId==='team-trouble')w.workers.forEach((worker,i)=>at(worker.state==='ready'?'✓ Al':worker.state==='working'?'⚙ …':worker.name,worker.state==='ready'?worker.name+' hazır parçayı al':worker.name+' üretim istasyonu','worker',i,265+i*225,220,{disabled:worker.state==='working'}));
+ if(gameId==='social-pulse'){
+  if(run.selected===null)w.guests.filter(g=>g.state==='waiting').forEach(g=>at(g.name+' '+SYMBOLS.interests[g.interest],`${g.name}: ${INTERESTS[g.interest]} seven misafiri seç`,'guest',g.id,170+g.id%3*190,350+Math.floor(g.id/3)*95));
+  else for(let i=0;i<3;i++)at(SYMBOLS.interests[i]+' '+w.tables[i].length+'/2',INTERESTS[i]+' masasına oturt','table',i,180+i*180,220,{disabled:w.tables[i].length===2});
+ }
+ if(gameId==='pressure-room')for(let cell=0;cell<16;cell++){
+  const p=w.player,near=Math.abs(cell%4-p%4)+Math.abs(Math.floor(cell/4)-Math.floor(p/4))===1;
+  if(near)add(w.lights.includes(cell)&&!w.collected.includes(cell)?'✦':w.gates.includes(cell)?run.gateOpen(cell)?'•':'×':({'-1':'↖','-4':'↗','4':'↙','1':'↘'})[cell-p],`Kare ${cell+1}: ${run.gateOpen(cell)?'ilerle':'kapalı kapı'}`,'move',cell,1.28+cell%4*1.25,.97+Math.floor(cell/4)*1.03,.22,{tile:true,disabled:run.time<w.movingUntil});
+ }
+ if(gameId==='discovery-lab'){
+  ['Sarı','Mavi','Kırmızı'].forEach((color,i)=>at(['🟡','🔵','🔴'][i],color+' şişesinden damla seç','drop',i,180+i*180,410,{selected:w.drops.includes(i),disabled:!!w.mixingUntil}));
+  at('✦',w.drops.length===2?'İki rengi karıştır':'Karıştırmak için iki renk seç','mix',null,535,300,{disabled:w.drops.length!==2||!!w.mixingUntil});
+ }
+ return result;
 }
+function inventory(){
+ const w=run.world;
+ if(gameId==='control-center')return `Teslim: ${run.stats.completed} paket · ${run.stats.inspections} paket kontrol edildi`;
+ if(gameId==='the-deal')return '🧺 '+(w.bag.map(v=>SYMBOLS.goods[v]).join(' ')||'Boş sepet')+'   ·   🪙 '+run.stats.coins;
+ if(gameId==='team-trouble')return 'Oyuncak: '+w.slots.map((yes,i)=>yes?SYMBOLS.parts[i]:'□').join(' + ');
+ if(gameId==='social-pulse')return w.tables.map((t,i)=>SYMBOLS.interests[i]+' '+t.length+'/2').join('   ·   ');
+ if(gameId==='pressure-room')return 'Işıklar: '+[0,1,2].map(i=>i<w.collected.length?'✦':'☆').join(' ') + (w.radar?' · Kapılar 1,8 saniyede değişir; kırmızı kapı tekrar açılır.':'');
+ const plant=w.plants.find(p=>!p.grown);return 'Karışım: '+(w.drops.map(v=>['🟡','🔵','🔴'][v]).join(' + ')||'İki renk seç')+(plant?' · Hedef: '+MIXES[plant.mix].name:'');
+}
+function save(){
+ if(saved)return;saved=true;completions[gameId]=true;try{localStorage.setItem('gh.play.completed',JSON.stringify(completions));localStorage.setItem('gh.play.last.'+gameId,JSON.stringify(record()));}catch{$('finish-message').textContent+=' Bu tarayıcı kaydı saklayamadı.';}
+}
+function record(){return {version:PLAY_VERSION,gameId,seed:run.seed,time:run.time,events:run.events,snapshot:run.snapshot()};}
 function render(){
- if(!run)return;const s=run.snapshot();
- scene.setState(s);scene.setPaused(paused);
- $('timer').textContent=Math.ceil(run.duration-run.time)+' sn';$('progress').value=run.time;$('pause').disabled=run.finished;
- const keys={'the-deal':['coins','trust'],'team-trouble':['work','trust'],'social-pulse':['contacts','energy','work'],'pressure-room':['work','energy','trust'],'discovery-lab':['archives']}[gameId];
- $('world').replaceChildren(...Object.entries(s.world).filter(([key])=>keys.includes(key)).map(([key,value])=>node('span',`${({coins:'Jeton',trust:'İlişki',work:'Üretim',energy:'Enerji',contacts:'Bağlantı',archives:'Arşiv'})[key]} ${value}`)),...Object.entries(s.world.people).map(([name,p])=>node('span',`${name} · ${p.interactions} buluşma · ilişki ${p.relationship}`)));
- const task=s.active.find(t=>t.state==='inbox');
- scene.setActions(sceneActions(task));$('scene-caption').textContent=paused?'Oyun duraklatıldı. Devam et ile sürdürebilirsin.':task?.kind==='lab'?'Malzemelere tıkla, düzeneği dene; yöntem ve görünümü panelden değiştir.':task?.kind==='allocation'?'Kasaları tıklayarak jetonları taşı; hazır olduğunda paylaş.':task?'Sahnedeki işaretlerden veya kontrol panelinden seçim yap.':'Yeni bir tur, yeni bir küçük hikâye.';
-  if(task)$('opportunity').replaceChildren(renderCard(task));
-  else{
-    const card=node('section',run.finished?'Atölye tamamlandı.':'İşlem kaydedildi. Yeni tur az sonra açılacak.','card');
-    const done=s.active.filter(t=>t.state==='done').at(-1);
-    if(done&&!run.finished)card.append(document.createElement('br'),button('Yeni tura geç →',()=>act('advance',done.id)));
-    $('opportunity').replaceChildren(card);
-  }
- if(run.finished){
-  if(!completedSaved){
-   persistSession();
-   try{store?.setItem('gh.v2.run.'+run.record.id,JSON.stringify({record:run.record,events:run.buffer.events}));}catch{run.buffer.errors.push('snapshot_storage_failed');}
-   run.result=analyze(run.buffer.events,{versions:run.record.versions,dropped:run.buffer.dropped,storageErrors:run.buffer.errors});completedSaved=true;scene.burst('TAMAMLANDI');feedback('finish');
-  }
-  $('status').textContent='Tamamlandı';$('finish').hidden=false;$('seed').disabled=false;$('replay').disabled=false;
-  $('finish-message').textContent=run.result.quality.valid?'Oyun bitti. Deneysel davranış kayıtların hazır; bu sürüm kişilik sonucu göstermiyor.':'Oyun bitti. Bu denemede değerlendirme için yeterli veya güvenilir kayıt oluşmadı; kişilik sonucu üretilmedi.';
-  const next=CANDIDATE_ORDER[CANDIDATE_ORDER.indexOf(gameId)+1];$('next').href=next?'./suite.html?game='+next:'./suite.html';$('next').textContent=next?'Sonraki oyuna geç →':'Oyunlara dön →';
- }else if(paused){$('status').textContent='Duraklatıldı · süre işlemiyor';for(const b of $('opportunity').querySelectorAll('button'))b.disabled=true;}
- renderDebug();
+ if(!run)return;const focused=document.activeElement,focusArea=focused?.closest?.('#scene-tools,#scene-controls,.scene-controls,#panel-actions'),focusLabel=focused?.getAttribute?.('aria-label'),focusText=focused?.textContent;scene.setState({...run.snapshot(),world:{...run.world,gameplay:true}});scene.setPaused(paused);$('chapter-label').textContent=`BÖLÜM ${run.stage+1} / 3`;$('goal-count').textContent=`${run.done} / ${INFO[gameId].target} ${INFO[gameId].unit}`;$('progress').max=INFO[gameId].target;$('progress').value=run.done;$('instruction').textContent=run.instruction();$('feedback').textContent=run.message;$('inventory').replaceChildren(el('div',inventory(),'inventory'));
+ const canPlay=!paused&&!run.stageDone&&!run.finished;scene.setActions(canPlay?actions():[]);scene.overlay.querySelectorAll('button').forEach((b,i)=>{const a=scene.actions[i];b.classList.toggle('selected',!!a.selected);b.classList.toggle('tile',!!a.tile);b.classList.add('object');});$('scene-tools').replaceChildren(...(canPlay?tools():[]));$('scene-tools').classList.toggle('route-grid',gameId==='pressure-room'&&canPlay);
+ $('scene-caption').textContent=paused?'Duraklatıldı. Devam et ile kaldığın yerden sürdür.':run.instruction();$('panel-actions').replaceChildren();
+ if(canPlay&&gameId==='social-pulse'&&run.selected!==null)INTERESTS.forEach((name,i)=>{const b=button(SYMBOLS.interests[i]+' '+name,()=>act('table',i));b.disabled=run.world.tables[i].length===2;$('panel-actions').append(b);});
+ $('chapter-end').hidden=!run.stageDone||run.finished;$('hud').hidden=run.finished;$('finish').hidden=!run.finished;$('pause').disabled=run.stageDone;
+ if(run.stageDone&&!run.finished){$('chapter-title').textContent=['İlk tur tamam!','İkinci tur da tamam!','Dünyanı tamamladın!'][run.stage];$('chapter-message').textContent=run.stage===0?'Kontrolleri öğrendin. Şimdi biraz daha hareketli bir tur.':run.stage===1?'Son tur! Küçük dünyanı tamamlamaya bir adım kaldı.':`${run.stats.completed} ${INFO[gameId].unit} tamamladın.`;$('next-stage').textContent=run.stage===2?'Dünyayı tamamla ✦':'Sonraki bölüm →';}
+ if(run.finished){$('finish-title').textContent=THEMES[gameId].name+' canlandı!';$('finish-message').textContent=`${run.stats.completed} ${INFO[gameId].unit} tamamladın. ${gameId==='the-deal'?run.stats.coins+' jeton kazandın.':gameId==='discovery-lab'?run.stats.experiments+' renk karışımı denedin.':'Üç bölümü de bitirdin.'}`;const next=ORDER[ORDER.indexOf(gameId)+1];$('next-game').href=next?'./suite.html?game='+next:'./suite.html';$('next-game').textContent=next?'Sonraki dünya →':'Oyunlara dön →';$('export').hidden=false;$('replay').hidden=false;save();}
+ if(focusArea){const replacement=[...focusArea.querySelectorAll('button')].find(b=>focusLabel?b.getAttribute('aria-label')===focusLabel:b.textContent===focusText);if(replacement&&!replacement.disabled)replacement.focus({preventScroll:true});}
+ lastSignature=signature();
 }
-function loop(now){
- if(run&&!run.finished&&!document.hidden&&!paused){
-  run.tick(Math.min(.25,Math.max(0,(now-last)/1000)));const s=run.snapshot();
-  const next=JSON.stringify({phase:s.phase,active:s.active,world:s.world,finished:run.finished});
-  if(signature!==next){signature=next;render();}
-  $('timer').textContent=Math.ceil(run.duration-run.time)+' sn';$('progress').value=run.time;
-  if(!run.finished)$('status').textContent=run.phase.id==='baseline'?'Isınma':`Tur ${run.phaseIndex}/4`;
- }last=now;requestAnimationFrame(loop);
-}
-function setPaused(value,reason){
- if(!run||run.finished||paused===value)return;
- paused=value;run.telemetry.emit(value?'clock.pause':'clock.resume',run.time,run.phase.id,{reason});
- $('pause').textContent=value?'Devam et':'Duraklat';last=performance.now();signature='';render();
-}
-document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden)setPaused(true,'background');});
-$('pause').onclick=()=>setPaused(!paused,'manual');
-$('start').onclick=start;$('again').onclick=()=>{run=null;$('tutorial').hidden=false;$('arena').hidden=true;$('finish').hidden=true;};
-$('export').onclick=()=>{
- if(!run?.finished)return;const blob=new Blob([JSON.stringify({record:run.record,events:run.buffer.events,result:run.result},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=gameId+'-'+run.record.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-};
-$('replay').onclick=()=>{if(!run?.finished)return;const r=replay(run.buffer.events,run.record.seed,run.record.versions);$('replay-status').textContent=r.matches?'Replay eşleşti: olaylar ve sonuçlar aynı.':'Replay eşleşmedi: '+r.reason;};
+function signature(){return JSON.stringify({world:run.world,selected:run.selected,done:run.done,stageDone:run.stageDone,finished:run.finished,paused,gate:gameId==='pressure-room'?Math.floor(run.time/1.8):0,moving:gameId==='pressure-room'&&run.time<run.world.movingUntil});}
+function loop(now){if(run&&!paused&&!run.finished&&!document.hidden){const before=run.stats.completed;run.tick(Math.min(.1,Math.max(0,(now-last)/1000)));scene.setState({...run.snapshot(),world:{...run.world,gameplay:true}});if(before<run.stats.completed){scene.burst('✓');feedback('complete');}if(signature()!==lastSignature)render();}last=now;requestAnimationFrame(loop);}
+$('start').onclick=start;$('again').onclick=start;$('next-stage').onclick=()=>{act('next');scene.burst('✦');feedback('finish');};$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Devam et':'Duraklat';last=performance.now();render();};document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden&&run&&!run.finished&&!run.stageDone){paused=true;$('pause').textContent='Devam et';render();}});
+$('export').onclick=()=>{if(!run)return;const url=URL.createObjectURL(new Blob([JSON.stringify(record(),null,2)],{type:'application/json'}));const a=el('a','');a.href=url;a.download=gameId+'-gameplay.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('replay').onclick=()=>{try{$('replay-status').textContent=JSON.stringify(replayPlay(record()).snapshot())===JSON.stringify(run.snapshot())?'Replay eşleşti.':'Replay eşleşmedi.';}catch(e){$('replay-status').textContent='Replay hatası: '+e.message;}};
 requestAnimationFrame(loop);
