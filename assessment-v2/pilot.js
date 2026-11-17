@@ -1,10 +1,20 @@
 import {PlayRun,INFO,PARTS,GOODS,INTERESTS,MIXES,replayPlay} from './play-core.js';
 import {PILOT_ORDER as ORDER, isPilotGame, buildPilotRecord} from './pilot-model.js';
+import {STUDY_KEY, RECEIPT_KEY, nextStudyGame, receiptFromGame} from './study-model.js';
 import {Diorama,THEMES,feedback,setSound} from './scene.js';
 import {PlayScene,SYMBOLS} from './play-scene.js';
 const $=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,fn,label)=>{const b=el('button',text);b.onclick=fn;if(label)b.setAttribute('aria-label',label);return b;};
-const id=new URLSearchParams(location.search).get('game'),gameId=isPilotGame(id)?id:null;
+const params=new URLSearchParams(location.search);
+const id=params.get('game'),gameId=isPilotGame(id)?id:null;
+const studyRequested=params.get('study')==='1';
+function studyForGame() {
+  if(!studyRequested)return null;
+  try {
+    const s=JSON.parse(sessionStorage.getItem(STUDY_KEY)||'null');
+    return s && nextStudyGame(s)===gameId?s:null;
+  }catch{return null;}
+}
 const blurbs={ 'control-center':'Bantlar çalışıyor! Şekilleri eşleştir, paketleri yerine ulaştır.','the-deal':'Müşterilerin siparişlerini hazırla, tezgâhını doldur.','team-trouble':'İki usta, üç parça. Birlikte rengârenk oyuncaklar üret.','social-pulse':'Misafirler geldi! Ortak ilgi alanlarına göre masaları canlandır.','pressure-room':'Işıkları topla, açılıp kapanan kapılardan yolunu bul.','discovery-lab':'İki damla renk, bir küçük mucize. Seranı çiçeklerle doldur.'};
 const demos={'control-center':'📦 ○ → ○   ·   📦 □ → □','the-deal':'💬 🍎🥖   →   🧺 🍎🥖   →   🪙','team-trouble':'▰ + ⚙ + ⚑ = 🧸','social-pulse':'🙂 ♫  →  ♫ 🪑🪑','pressure-room':'🚶 → ✦ → ✦ → ✦ → ↗','discovery-lab':'🟡 + 🔵 = 🟢 🌱'};
 let run=null,scene=null,paused=false,last=performance.now(),soundOn=true,lastSignature='',saved=false;
@@ -18,7 +28,9 @@ for(const [i,g]of ORDER.entries()){
 }
 $('sound').onclick=()=>{soundOn=!soundOn;setSound(soundOn);$('sound').textContent=soundOn?'♫ Ses açık':'♫ Ses kapalı';$('sound').setAttribute('aria-pressed',String(soundOn));$('sound').setAttribute('aria-label',soundOn?'Sesi kapat':'Sesi aç');if(soundOn)feedback();};
 if(gameId){$('home').hidden=true;$('play').hidden=false;$('game-title').textContent=INFO[gameId].title;$('game-description').textContent=INFO[gameId].goal;$('district').textContent=THEMES[gameId].name;$('game-count').textContent=`${ORDER.indexOf(gameId)+1} / 3 dünya`;$('welcome-title').textContent=INFO[gameId].verb;$('how').textContent=INFO[gameId].intro;$('demo').textContent=demos[gameId];scene=new PlayScene($('scene'),gameId);$('scene-caption').textContent='Hazır olunca oyuna başla. Hedefini adım adım göstereceğiz.';}
-function start(){run=new PlayRun(gameId);paused=false;saved=false;last=performance.now();lastSignature='';$('welcome').hidden=true;$('hud').hidden=false;$('finish').hidden=true;$('export').hidden=true;$('replay').hidden=true;$('replay-status').textContent='';$('pause').textContent='Duraklat';feedback('test');render();}
+function start(){
+ if(studyForGame())try{sessionStorage.removeItem(RECEIPT_KEY);}catch{}
+ run=new PlayRun(gameId);paused=false;saved=false;last=performance.now();lastSignature='';$('welcome').hidden=true;$('hud').hidden=false;$('finish').hidden=true;$('export').hidden=true;$('replay').hidden=true;$('replay-status').textContent='';$('pause').textContent='Duraklat';feedback('test');render();}
 function act(type,value){if(!run||paused)return;const before=run.stats.completed;const valid=run.action(type,value);if(valid){feedback(run.stats.completed>before?'complete':'tap');if(run.stats.completed>before)scene.burst('✓');}render();}
 function tools(){
  const w=run.world,buttons=[];const add=(text,type,value,label)=>{const b=button(text,()=>act(type,value),label);buttons.push(b);return b;};
@@ -73,6 +85,15 @@ function save(){
  saved=true;
  completions[gameId]=true;
  try{sessionStorage.setItem('gh.mvp3.completed',JSON.stringify(completions));}catch{}
+ const study=studyForGame();
+ if(study) {
+  try {
+   const receipt=receiptFromGame(record(),study.sessionId);
+   sessionStorage.setItem(RECEIPT_KEY,JSON.stringify(receipt));
+  }catch {
+   $('pilot-observation').textContent+=' UX çalışma sonucu kaydedilemedi; bu oyunu tekrar deneyebilirsin.';
+  }
+ }
 }
 function record(){return buildPilotRecord(run);}
 function render(){
@@ -86,7 +107,11 @@ function render(){
  $('pilot-observation').textContent='Yalnız oyun gözlemi: '+obs.completedActions+
  ' tamamlanan işlem · '+obs.inspections+' kontrol · '+
  obs.experiments+' karışım denemesi. Kişilik veya iş uygunluğu puanı değildir.';
- $('export').hidden=false;$('replay').hidden=false;save();}
+ $('export').hidden=false;$('replay').hidden=false;save();
+ if(studyForGame()) {
+  $('next-game').href='./study.html';
+  $('next-game').textContent='Çalışmanın kısa sorularına dön →';
+ }}
  if(focusArea){const replacement=[...focusArea.querySelectorAll('button')].find(b=>focusLabel?b.getAttribute('aria-label')===focusLabel:b.textContent===focusText);if(replacement&&!replacement.disabled)replacement.focus({preventScroll:true});}
  lastSignature=signature();
 }
