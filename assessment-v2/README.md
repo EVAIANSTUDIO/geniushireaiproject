@@ -1,5 +1,28 @@
 # GH AI V2.0 — Playable little worlds v0.5
 
+## MVP3 ayrı ürün ön izlemesi — Kasım 2026
+
+Tam altı yeni oynanabilir oyun burada korunur. Ana GeniusHire build'i
+yalnızca **Paket Merkezi, Birlik Atölyesi ve Keşif Serası** oyunlarını
+`dist/pilot/pilot.html` altında üçlü bir aday pilotuna sunar.
+`pilot.html`, `pilot.js`, `pilot-model.js` tamamen ayrı giriş ve
+olgu gözlemi modülleridir; eski kişilik motoruna bağlanmaz.
+
+`node build.js && node server.js` ardından
+`http://127.0.0.1:8787/pilot/pilot.html` açılır.
+İletişim/veri hesabı gerektirmez. Oturumda sadece üç oyunluk
+tamamlanma bilgisi geçici olarak tutulur; detaylı oyun olayları
+otomatik ağ üzerinden gönderilmez, ancak elle dosya indirme
+olanağı vardır. Oyun olayları hiçbir kişilik/HEXACO ölçümüne
+dönüştürülmez.
+
+Karar ve araştırma kabul kapısı:
+[docs/mvp3-oyun-karari.md](../docs/mvp3-oyun-karari.md).
+Otomatik kontrol: `node assessment-v2/test-pilot.mjs`.
+`suite.html` hâlâ tam altılı geliştirme prototipidir; kamuya
+açık dağıtım yalnız üçlü pilot varlıklarını kopyalar.
+
+
 Six simple, finite games in a shared nostalgic 2.5D world. The product is a responsive website for desktop, tablet and phone browsers. The current pass replaces questionnaire-like choices with parcel transport, shop orders, parallel toy production, guest seating, route finding and colour mixing.
 
 Run with Node 22+: `node assessment-v2/server.cjs`, then open [localhost:8791](http://127.0.0.1:8791). Windows launcher: `assessment-v2/Baslat.bat`. All six default hub links use the new gameplay. No build/install dependencies.
