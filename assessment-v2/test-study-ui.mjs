@@ -11,6 +11,7 @@ const dom=new JSDOM(html,{url:'http://127.0.0.1:8787/pilot/study.html'});
 globalThis.window=dom.window;
 globalThis.document=dom.window.document;
 globalThis.sessionStorage=dom.window.sessionStorage;
+globalThis.localStorage=dom.window.localStorage;
 const $=id=>document.getElementById(id);
 let checks=0;
 const ok=(value,msg)=>{assert(value,msg);checks++;};
