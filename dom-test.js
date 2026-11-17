@@ -202,7 +202,8 @@ d.getElementById('stage').classList.remove('on');
 head('6) Form ve rapor');
 /* altı oyunun metriklerini sentetik doldur, forma geç */
 GH.Session.reset();
-for (const name of Object.keys(GH.METRICS)) GH.Session.put(name, 0.5 + (Math.random() - 0.5) * 0.6);
+/* Sabit veri: rasgele rol metni CI sonucunu dalgalandirmasin. */
+Object.keys(GH.METRICS).forEach((name, i) => GH.Session.put(name, 0.33 + (i % 7) * 0.052));
 for (const gname of GH.GAMES_ORDER) GH.Session.games[gname] = { ms: 1000 };
 GH.Screens.go('form');
 ok(GH.Screens.current === 'form', 'form ekranı açılmadı');
