@@ -63,3 +63,20 @@ derle('panel', 'panel.html');
 fs.copyFileSync(path.join(__dirname, 'legal', 'gizlilik.html'),
                 path.join(DIST, 'gizlilik.html'));
 console.log('build: legal/gizlilik.html -> dist/gizlilik.html');
+
+/* MVP3 oyun pilotu eski HEXACO demosundan fiziksel olarak da ayridir.
+   Yalniz whitelist'teki statik ESM dosyalari dist/pilot'a tasinir:
+   `assessment-v2` icerisindeki gelistirici testleri veya server.cjs
+   KESINLIKLE web kokune acilmaz. */
+const PILOT_ASSETS = [
+  'pilot.html', 'pilot.js', 'pilot-model.js',
+  'play-core.js', 'play-scene.js', 'scene.js',
+  'suite.css', 'world.css', 'retro.css', 'play.css'
+];
+const pilotOut = path.join(DIST, 'pilot');
+fs.mkdirSync(pilotOut, { recursive: true });
+for (const name of PILOT_ASSETS) {
+  fs.copyFileSync(path.join(__dirname, 'assessment-v2', name), path.join(pilotOut, name));
+}
+console.log('build: 3 oyunluk pilot -> dist/pilot/ (' + PILOT_ASSETS.length + ' asset)');
+
