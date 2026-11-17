@@ -96,6 +96,16 @@ function ac(yol) {
       }
     },
 
+    /* SQLite consistent snapshot: WAL files must NEVER be copied blindly.
+       VACUUM INTO accepts a bound path and snapshots live DB atomically.
+       Target must not exist; only operations scripts use this. */
+    yedekle(hedef) {
+      const full = path.resolve(hedef);
+      if (fs.existsSync(full)) throw new Error('yedek hedefi zaten var');
+      db.prepare('VACUUM INTO ?').run(full);
+      return full;
+    },
+
     kapat() { try { db.exec('PRAGMA optimize'); } catch { /* yok say */ } db.close(); },
 
     /* Hangi günlük kipinde açıldık — teşhis için. */
