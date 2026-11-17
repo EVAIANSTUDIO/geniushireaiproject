@@ -207,8 +207,8 @@ sim-oyuncu.js      OLASILIKLI nüfus botu — yalnız simülasyon kullanır
 sim.js             M6 bataryası: node sim.js 1000 --yaz
 sim-rapor.js       batarya çıktısını docs/m6-simulasyon.md'ye çevirir
 test.js            hepsini sırayla çalıştırır
-ops/backup.js      WAL uyumlu tutarli yedek ve SHA-256 manifest
-ops/backup-daily.js zamanlanabilir yedek+restore provasi
+ops/backup betigi WAL uyumlu tutarli yedek ve SHA-256 manifest
+ops/gunluk yedek   zamanlanabilir yedek+restore provasi
 ```
 
 `src/` içindeki dosyalar isim sırasına göre birleştirilir. Yeni dosya eklerken
