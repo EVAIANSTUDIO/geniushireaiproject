@@ -1,5 +1,32 @@
 # CHANGELOG
 
+## 2026-11-17 — MVP görev 3: aydınlatma / bağımsız izinler / veri hakları
+
+- Kullanıcının e-postası aydınlatma bağlantısı ve ayrı izin ekranı
+  gösterilmeden kayıt kuyruğuna girmiyor. Açık veri sorumlusu kimliği,
+  saklama, hukuki dayanak ve yurtdışı aktarım bölümleri hukuki
+  incelemede tamamlanacak; metin taslağı **canlıya hazır değil**.
+- Yeni `008-aydinlatma-kaydi.sql` göçü + veri erişim katmanı:
+  aydınlatma sunum sürümü/tarihi, açık rıza kaydından ayrı tutuluyor.
+- İki açık rıza (`havuz` ve `arastirma`): ayrı ve isteğe bağlı,
+  varsayılan kapalı, değiştirildiğinde yeni sürümlü satır, atomik
+  tercih güncellemesi ve son geri çekmenin kazanması.
+- `/api/tercihlerim`, `/api/verilerim`, `/api/hesabimi-sil`:
+  izin yönetimi; doğrulanmış e-postayla kendi veri dökümünü alma ve
+  kimlikle bağlantılı verileri tam silme. Oyun jetonu tam döküm veya
+  silmeye yetmiyor; istekte başka aday kimliği verilirse reddediliyor.
+- Üretim ön kontrolünde güncel sürüm şartı (`GH_KVKK_KATI=1`)
+  ve `GH_HUKUK_ONAY_KAYDI` eklendi; bu bayraklar hukuki onayın
+  kendisi değildir.
+- `privacy-test.js` API/SQLite testleri, DOM izin ayrımı testleri,
+  eski oynanış testleri, yayın belgeleri ve resmi KVKK referanslı
+  hukuk kontrol listesi eklendi.
+- **Yayın engeli:** gerçekte hukuk onayı, Resend yurtdışı aktarım
+  değerlendirmesi, veri saklama politikası, güvenli hosting/backup,
+  gerçek cihaz ve gerçek posta teslim testi tamamlanmadı.
+
+---
+
 ## 2026-11-17 — Aralık beta: işlem e-postası taşıyıcısı (görev 2)
 
 - Yerel sahte posta kutusu korunurken `server/gonderici.js` içerisine
