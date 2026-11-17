@@ -1,3 +1,32 @@
+## 2026-11-17 — MVP görev 6: M12 kontrollü insan UX pilotunun teknik hazırlığı
+
+- Proje sahibinin klinik psikologdan ilk aşama onay bildirimi,
+  yazılı onay/kapsam doğrulamasından **ayrı** kayıt altına
+  alındı: `docs/uzman-onay-izi.md`.
+- `assessment-v2/study.html` / `study.js`: yetişkin/gönüllü
+  katılımı, altı dengeli oyun sırası, her oyundan sonra hedef
+  açıklığı/kolaylık/eğlence, yardımsız ilk hamle/ipucu ve
+  tamamlanamama nedeni ile kayıt.
+- `study-model.js`: oyun replay doğrulamasından üretilmiş
+  sayısal çalışma makbuzu, sürüm, gizlilik sınırı, takma adlı
+  yalnız izinli alanlardan oluşan indirme ve dışa aktarım
+  doğrulaması. Oyun olayları/e-posta/UA otomatik gönderilmez.
+- `study-analysis.js` ve `ops/analyze-ux.mjs`: yalnız yerel
+  UX dosyalarını kimliksiz toplu istatistiklerle analiz eder.
+  Tamamlama, yardımsız hamle, medyanlar, bırakma nedenleri
+  ve önceden belirli iç UX eşikleri; kişilik/HEXACO puanı YOK.
+- `docs/m12-insan-pilot-protokolu.md`: 10 kişilik UX
+  değerlendirme ve 50–100 teknik genişleme kapısı; ayrılmış
+  M12-PSY ön kayıt/power ve hukuki veri toplama kontrol listesi.
+- `assessment-v2/test-study.mjs` ve `test-study-ui.mjs`
+  teknik bütünlük, veri sızıntısı, altı sıra, anket ve
+  geri çekilme testleri tam regresyona katıldı.
+- **Dışarıda:** Gerçek insan denemesi, gerçek cihaz, psikometri
+  örneklemi, IPIP uygulaması, kuruma ait KVKK onaylı metni,
+  canlı dağıtım ve bilimsel geçerlilik kanıtı henüz yok.
+
+---
+
 # CHANGELOG
 
 ## 2026-11-17 — MVP görev 5: 3 oyunluk oynanabilir pilot ve skorlamasız kayıt
