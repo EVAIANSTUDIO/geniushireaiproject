@@ -311,6 +311,31 @@ function kavanoz() {
     ok((await cagir('GET', '/api/aday/' + adayId, undefined, { kavanoz: yeniKavanoz })).durum === 401,
        'çıkıştan sonra jeton hâlâ geçerli');
 
+    /* Gercek posta transport'u yanit veremezse basari denemez. */
+    head('8b) Posta saglayici hatasi API'de gorunur');
+    const gonderEski = gonderici.gonder;
+    try {
+      gonderici.gonder = async () => {
+        const e = new Error('E-posta baglantisi su anda gonderilemedi.');
+        e.ghDurum = 503;
+        e.ghKod = 'posta_gecici_hata';
+        throw e;
+      };
+      const hata = await cagir('POST', '/api/giris-iste',
+        { eposta: 'bugi@example.com' }, { kavanoz: null });
+      ok(hata.durum === 503, 'posta hatasinda API basari dondu');
+      ok(hata.govde?.error?.code === 'posta_gecici_hata',
+         'posta hatasinin API kodu eksik');
+      ok(hata.govde.gonderildi !== true && !hata.govde.bag,
+         'posta reddine ragmen baglanti gonderildi denildi');
+      const tekrarHata = await cagir('POST', '/api/kayit',
+        { eposta: 'bugi@example.com' }, { kavanoz: kavanoz() });
+      ok(tekrarHata.durum === 503 && !tekrarHata.govde?.adayId,
+         'mevcut aday kaydi posta reddinde sahte basari bildirdi');
+    } finally {
+      gonderici.gonder = gonderEski;
+    }
+
     /* ---------- 9. gövde ve yöntem ---------- */
     head('9) Gövde ve yöntem');
     ok((await cagir('POST', '/api/kayit', '{bozuk')).durum === 400, 'bozuk JSON kabul edildi');
