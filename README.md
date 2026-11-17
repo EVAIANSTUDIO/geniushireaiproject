@@ -108,7 +108,7 @@ node test.js
 Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
 `node build.js`, `node dom-test.js`, `node bot-test.js`, `node server-test.js`,
 `node db-test.js`, `node api-test.js`, `node uctan-uca-test.js`,
-`node belge-test.js` — ya da `node test.js api` gibi süzerek.
+`node posta-test.js`, `node belge-test.js` — ya da `node test.js api` gibi süzerek.
 
 - `dom-test.js` — jsdom ile akış, ekran geçişleri, oyun döngüsü, duraklatma,
   form doğrulaması, dil değişimi, görsel register ayrımı, JS hatası yokluğu.
@@ -117,6 +117,7 @@ Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
   doğru çalıştığını ve `docs/metrics.md`'nin koda uyduğunu denetler.
 - `server-test.js` — sunucuyu rastgele bir portta kaldırır; `/api/health`,
   statik sunum, kök dışına çıkma koruması, 404/405 davranışı ve HEAD.
+- `posta-test.js` — Resend taşıyıcı hataları, gizli giriş bağlantısı ve API anahtarı sızıntı kontrolleri.
 - `db-test.js` — göç düzeni, kimlik/ölçüm ayrımı, metriklerin oturuma bağlılığı,
   `null` metriğin korunması, rızanın sürümlü ve yalnızca eklenir olması ve
   **silme sonrası anonim kayıttan kişiye geri dönülemediği**. Bellekte çalışır.
