@@ -3,4 +3,9 @@ package-lock.json
 dist/
 .DS_Store
 data/
+backups/
+.env
+.env.*
+*.pem
+*.key
 _to_delete/
