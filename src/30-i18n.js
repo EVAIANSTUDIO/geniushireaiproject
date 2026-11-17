@@ -15,6 +15,8 @@ GH.I18N = {
       'welcome.emailLabel': 'E-posta adresin',
       'welcome.emailNote': 'Raporun buraya gelir. Şifre yok — e-postandaki bağlantı senin anahtarın.',
       'welcome.start': 'Başla',
+      'welcome.pilot': 'Yeni 3 oyunluk pilotu dene — hesap gerekmiyor',
+      'welcome.pilotNote': 'Bu üç oyun yalnız oynanışı test eder; kişilik veya işe uygunluk puanı üretmez.'
       'welcome.emailErr': 'Geçerli bir e-posta adresi yaz.',
 
       'consent.title': 'Başlamadan önce',
@@ -134,6 +136,8 @@ GH.I18N = {
       'welcome.emailLabel': 'Your email address',
       'welcome.emailNote': 'Your report arrives here. No password — the link in your email is your key.',
       'welcome.start': 'Start',
+      'welcome.pilot': 'Try the new 3-game pilot — no account needed',
+      'welcome.pilotNote': 'These games test mechanics only; they do not provide personality or job-fit scores.'
       'welcome.emailErr': 'Please enter a valid email address.',
 
       'consent.title': 'Before we start',
