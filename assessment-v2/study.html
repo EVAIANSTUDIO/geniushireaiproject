@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeniusHire · Kontrollü Oynanabilirlik Pilotu</title>
+<link rel="stylesheet" href="./suite.css">
+<link rel="stylesheet" href="./study.css"></head>
+<body><main>
+<header><a class="brand" href="./study.html"><span class="logo">gh</span> GeniusHire
+<span class="pill">KONTROLLÜ UX PİLOTU</span></a><a href="./pilot.html">Serbest oyun</a></header>
+
+<section id="intro-panel">
+<p class="eyebrow">ÜÇ OYUN · GÖNÜLLÜ TEKNİK TEST</p>
+<h1>Oyunları birlikte<br>deneyelim.</h1>
+<p class="intro">Bu çalışma, oyunların ne kadar anlaşılır ve kolay kullanılır olduğunu
+gözlemlemek içindir. Bir kişilik, klinik değerlendirme veya işe uygunluk testi değildir.</p>
+<div class="study-card">
+<h2>Katılmadan önce</h2>
+<p>Üç kısa oyun oynanır. Her birinden sonra üç soruya yanıt verilir.
+Herhangi bir oyunu bırakabilirsin. Testi istediğin an bitirip
+bu sekmedeki kayıtları silebilirsin; katılmamak bir hak kaybı yaratmaz.</p>
+<p><strong>Veri sınırı:</strong> İsim, e-posta, IP adresi veya cihaz parmak izi
+bu sayfadaki çalışma kaydına eklenmez. Oyun olayları otomatik olarak sunucuya gönderilmez.
+Sekmede yalnız rastgele bir oturum kodu, oyun durumları, sayısal gözlemler ve yanıtlar tutulur.
+Dosya ancak sen <em>İndir</em> düğmesine basarsan cihazına kaydedilir. Bu dosyayı
+araştırmacıyla paylaşman ayrıca kendi tercihindir. Bir araştırmacı dosyayı teslim
+alacaksa kuruma özel KVKK aydınlatması ve uygun hukuki koşullar ayrıca sağlanmalıdır.</p>
+<p class="study-warning">İç değerlendirme taslağıdır. Kurumun veri sorumlusu,
+katılımcı bilgilendirmesi ve araştırma/veri işleme usulleri onaylanmadan
+gerçek katılımcılardan veri dosyası toplanmamalıdır.</p>
+<div class="study-field"><label for="device">Kullandığın cihaz türü</label>
+<select id="device"><option value="desktop">Bilgisayar</option><option value="mobile">Telefon</option>
+<option value="tablet">Tablet</option><option value="other">Diğer</option></select></div>
+<div class="study-field"><label for="order">Oyun sırası (araştırmacı tarafından dengelenebilir)</label>
+<select id="order"><option value="0">Sıra 1</option><option value="1">Sıra 2</option>
+<option value="2">Sıra 3</option><option value="3">Sıra 4</option>
+<option value="4">Sıra 5</option><option value="5">Sıra 6</option></select></div>
+<label class="check-line"><input type="checkbox" id="adult"> 18 yaşında veya üzerindeyim.</label>
+<label class="check-line"><input type="checkbox" id="voluntary">
+Bu yerel kullanılabilirlik denemesine gönüllü olarak katılmak istiyorum.</label>
+<p id="intro-error" class="study-error" role="status"></p>
+<button class="primary" id="begin">Üç oyunluk teste başla</button>
+</div></section>
+
+<section id="session-panel" hidden>
+<p class="eyebrow">SADECE OYNANABİLİRLİK · PUANLAMA YOK</p>
+<h1 id="session-heading">Sıradaki oyun</h1>
+<p id="session-progress" class="gentle-note" role="status"></p>
+<div class="study-card">
+<h2 id="game-heading"></h2>
+<p id="game-guidance">Oyunu kendi hızında tamamla. Ardından burada birkaç kısa soru yanıtla.</p>
+<a id="launch" class="primary" href="./pilot.html">Bu oyuna geç</a>
+<p id="receipt-state" role="status"></p>
+<button id="abandon" type="button">Bu oyunu tamamlayamadım</button>
+</div>
+<div class="study-card" id="survey-panel" hidden>
+<h2>Bu oyunu nasıl deneyimledin?</h2>
+<p id="outcome-hint"></p>
+<form id="game-survey">
+<div class="study-field"><label for="clarity">Hedefi ne kadar iyi anladın? (1 = hiç, 5 = çok iyi)</label>
+<select id="clarity" required><option value="">Seçiniz</option><option>1</option><option>2</option>
+<option>3</option><option>4</option><option>5</option></select></div>
+<div class="study-field"><label for="ease">Kontroller ne kadar kolaydı? (1 = çok zor, 5 = çok kolay)</label>
+<select id="ease" required><option value="">Seçiniz</option><option>1</option><option>2</option>
+<option>3</option><option>4</option><option>5</option></select></div>
+<div class="study-field"><label for="enjoyment">Ne kadar eğlenceliydi? (1 = hiç, 5 = çok)</label>
+<select id="enjoyment" required><option value="">Seçiniz</option><option>1</option><option>2</option>
+<option>3</option><option>4</option><option>5</option></select></div>
+<p class="small">Araştırmacı eşliğinde yapılıyorsa aşağıdaki iki gözlemi araştırmacı doldurabilir.</p>
+<div class="study-field"><label for="first-move">İlk anlamlı hamle yardım almadan yapıldı mı?</label>
+<select id="first-move" required><option value="">Seçiniz</option><option value="yes">Evet</option>
+<option value="no">Hayır</option></select></div>
+<div class="study-field"><label for="hints">Kaç kez ipucu veya yönlendirme gerekti? (0–20)</label>
+<input id="hints" type="number" min="0" max="20" step="1" value="0" required></div>
+<div class="study-field" id="reason-row" hidden><label for="reason">Tamamlayamama nedeni</label>
+<select id="reason"><option value="">Seçiniz</option>
+<option value="confusing">Amacı anlayamadım</option><option value="controls">Kontroller zordu</option>
+<option value="technical">Teknik sorun</option><option value="fatigue">Yoruldum / bırakmak istedim</option>
+<option value="other">Diğer</option></select></div>
+<p id="survey-error" class="study-error" role="status"></p>
+<button class="primary" type="submit">Yanıtları kaydet ve devam et</button>
+</form>
+</div></section>
+
+<section id="done-panel" hidden>
+<p class="eyebrow">ÜÇ OYUNLUK TEST SONU</p>
+<h1>Test tamamlandı.</h1>
+<div class="study-card">
+<p id="final-summary"></p>
+<p>Bu sonuçlar yalnızca oyunların kullanılabilirliğini değerlendirir.
+Kişilik, HEXACO veya işe uygunluk skoru içermez.</p>
+<p><strong>Paylaşım otomatik değildir.</strong> Aşağıdaki düğme sayısal özet
+dosyasını yalnızca cihazına indirir. Dosyayı ekip ile paylaşmadan önce
+kuruma özel aydınlatma ve veri işleme koşullarının tamamlandığından emin olun.</p>
+<button class="primary" id="download" type="button">Sayısal UX özetini JSON indir</button>
+</div></section>
+
+<div class="study-bottom"><button id="discard" type="button">
+Bu sekmedeki çalışma verilerimi sil</button>
+<p id="status" role="status"></p></div>
+<footer>GeniusHire · Araştırma öncesi UX protokolü v1 · İşe alım değerlendirmesi değildir.</footer>
+</main><script type="module" src="./study.js"></script></body></html>

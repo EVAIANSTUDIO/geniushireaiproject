@@ -71,7 +71,9 @@ console.log('build: legal/gizlilik.html -> dist/gizlilik.html');
 const PILOT_ASSETS = [
   'pilot.html', 'pilot.js', 'pilot-model.js',
   'play-core.js', 'play-scene.js', 'scene.js',
-  'suite.css', 'world.css', 'retro.css', 'play.css'
+  'suite.css', 'world.css', 'retro.css', 'play.css',
+  /* Facilitated UX protocol: no PII endpoints, no measurement scoring. */
+  'study.html', 'study.js', 'study-model.js', 'study.css'
 ];
 const pilotOut = path.join(DIST, 'pilot');
 fs.mkdirSync(pilotOut, { recursive: true });

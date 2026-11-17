@@ -38,6 +38,8 @@ const ADIMLAR = [
   ['assessment-v2/test-play.mjs', 'new six-game factual play engine'],
   ['assessment-v2/test-server.mjs', 'v2 loopback prototype asset smoke'],
   ['assessment-v2/test-pilot.mjs', 'three selected pilot games, replay and isolation'],
+  ['assessment-v2/test-study.mjs', 'adult UX usability study, dropout and local-only export'],
+  ['assessment-v2/test-study-ui.mjs', 'facilitated UX volunteer browser interface smoke'],
   ['db-test.js',     'şema + veri modeli'],
   ['api-test.js',    'API sözleşmesi'],
   ['akis-test.js',   'ön yüz + sunucu birlikte'],
