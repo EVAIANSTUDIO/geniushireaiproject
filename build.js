@@ -58,3 +58,8 @@ function derle(kaynakAd, cikti) {
 const a = derle('src', 'index.html');
 for (const f of a) console.log('  · ' + f);
 derle('panel', 'panel.html');
+
+/* Aydinlatma, JS yuklenmeden de acilabilen ayri sayfadir. */
+fs.copyFileSync(path.join(__dirname, 'legal', 'gizlilik.html'),
+                path.join(DIST, 'gizlilik.html'));
+console.log('build: legal/gizlilik.html -> dist/gizlilik.html');
