@@ -61,7 +61,7 @@ module.exports = function kurumRotalari(router) {
       const host = req.headers.host || ('127.0.0.1:' + CFG.port);
       bag = (CFG.tabanAdres || ('http://' + host)).replace(/\/+$/, '') +
             '/panel.html#giris=' + encodeURIComponent(anahtar);
-      gonderici.gonder({
+      await gonderici.gonder({
         kime: kul.eposta,
         konu: 'GeniusHire kurum paneli giriş bağlantın',
         bag,
