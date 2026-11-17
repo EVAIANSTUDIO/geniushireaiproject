@@ -107,6 +107,28 @@ kimlikle bağlantılı verilerin tam silme talebi ayrıca doğrulanmış giriş 
 Metin, veri sorumlusu ve yurt dışına aktarım mekanizması hukuk danışmanı
 tarafından tamamlanmadan gerçek kişilere açılmamalıdır.
 
+### Kasım 2026 — M12 ilk insan pilotu hazırlığı
+
+Klinik psikoloğun ilk aşama bilimsel geçerlilik çalışmasına
+onay verdiği proje sahibi tarafından 17 Kasım 2026'da bildirildi.
+Bu bir yazılı çalışma raporu veya psikometrik geçerlilik kanıtı
+olarak sunulmaz; kapsam/sürüm ve önerilen yapı hipotezleri
+`docs/uzman-onay-izi.md` üzerinden belgelenecektir.
+
+Kontrollü UX arayüzü `assessment-v2/study.html` üzerinden,
+18+ ve gönüllü katılım seçiminden sonra üç oyunu altı
+dengelenebilir sıradan biriyle dener. Tamamlama, yardımsız
+ilk hamle, ipucu sayısı, anlaşılabilirlik/kolaylık/eğlence
+ve terk gerekçesi sürümlü bir kayıtla tutulur.
+Kayıtlar sekme içinde kalır, otomatik internet aktarımı
+olmaz. İsteğe bağlı indirilen dosya takma adlı olabilir ve
+uygun hukuki süreçler olmadan araştırmacı tarafından
+toplanamaz. `ops/analyze-ux.mjs` bu dosyaları yalnız
+yerel olarak topluca analiz eder; HEXACO, iş uygunluğu
+veya klinik skor üretmez. İlk 10 insanın gerçek
+kullanılabilirlik testi, M12 psikometrik güç planı, etik
+ve hukuk onayları **henüz yürütülmedi**.
+
 ### Kasım 2026 — üç oyunluk yeni oynanabilir MVP pilotu
 
 Yeni `assessment-v2` prototipindeki altı fiziksel oyun, eski
