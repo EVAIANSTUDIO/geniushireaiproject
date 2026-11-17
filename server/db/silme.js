@@ -20,6 +20,7 @@
 
 const id = require('./id.js');
 const { bolgeBul } = require('./bolge.js');
+const CFG = require('../config.js');
 
 function ay(ms) {
   if (!Number.isFinite(ms)) return null;
@@ -32,6 +33,10 @@ module.exports = function silmeRepo(db, bag) {
   /* Adayı siler, ölçümünü anonim olarak bırakır.
      { silindi, anonimlestirilen } döner. */
   function adayiSil(adayId) {
+    /* Canlida eski anonimlestirme yolunu otomatik calistirmayiz:
+       arastirma riza ve yeniden tanimlama riski incelemeden sonra ele alinacak.
+       Kisisel veri silme talebinde bagli kayitlar TAMAMEN silinir. */
+    if (CFG.kvkkKati) return { ...adayiTamSil(adayId), anonimlestirilen: 0 };
     return db.islem(() => {
       const aday = db.tek('SELECT * FROM aday WHERE id=?', adayId);
       if (!aday) return { silindi: false, anonimlestirilen: 0 };
