@@ -312,7 +312,7 @@ function kavanoz() {
        'çıkıştan sonra jeton hâlâ geçerli');
 
     /* Gercek posta transport'u yanit veremezse basari denemez. */
-    head('8b) Posta saglayici hatasi API'de gorunur');
+    head("8b) Posta saglayici hatasi API\u0027de gorunur");
     const gonderEski = gonderici.gonder;
     try {
       gonderici.gonder = async () => {
