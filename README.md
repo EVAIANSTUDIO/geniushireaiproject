@@ -111,6 +111,30 @@ Ağ sürücüsü ya da bulut klasörü SQLite'ın kilidini desteklemez;
   Ortam bayrağı gerçek denetim/teslim yerine geçmez.
 - Ayrıntılar: [Üretim kurulumu ve kontrol listesi](docs/canli-altyapi.md).
 
+## Yeni 3 oyunluk MVP pilotu (Kasım)
+
+Yeni oynanabilir pilot:
+**`http://127.0.0.1:8787/pilot/pilot.html`**
+(`node build.js && node server.js` sonrası).
+
+- 3 oyun: **Paket Merkezi**, **Birlik Atölyesi**, **Keşif Serası**.
+  Her biri üç bölümlü, fare/dokunmatik kontrollü.
+- Eski 6 oyunlu/33 metrikli HEXACO demosu ve ayrıca 6 oynanabilir
+  v0.5 prototipi kaynak olarak korunur. **Yeni üç oyun eski HEXACO
+  skorlarına beslenmez**; kişi/işe uygunluk raporu üretmez.
+- `assessment-v2/pilot-model.js` yalnız tekrar oynatmayla doğrulanmış,
+  tanımlayıcı (kaç işlem/kontrol/deneme) oyun olgularını hesaplar.
+  Hesap/e-posta istenmez, oyun olayları otomatik sunucuya gönderilmez.
+  Sekme süresince yalnız oyun tamamlanma durumu tutulur; ham kayıt
+  kullanıcı isterse JSON olarak indirilir.
+- `build.js` yalnız gerekli 10 pilot varlığını
+  `dist/pilot/` içine koyar; altılı suite ve geliştirici testleri
+  internete sunulmaz. Eski uygulama `/` altında bozulmadan kalır.
+- [MVP3 teknik kapsamı, seçilmeyen oyunlar ve uzman kapısı](docs/mvp3-oyun-karari.md).
+  Bağımsız insan denemesi, erişilebilirlik ve psikometrik geçerlilik
+  incelemesi **henüz yapılmadı**. Gerçek beta için canlı yayın engelleri
+  sürüyor.
+
 ## Gizlilik ve izinler (Kasım MVP)
 
 - E-posta sunucuya yalnızca aday aydınlatma metnini gördükten ve iki bağımsız
@@ -153,7 +177,8 @@ Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
 `node build.js`, `node dom-test.js`, `node bot-test.js`, `node server-test.js`,
 `node db-test.js`, `node api-test.js`, `node uctan-uca-test.js`,
 `node posta-test.js`, `node belge-test.js`, `node privacy-test.js`,
-`node security-test.js`, `node backup-test.js` — ya da `node test.js api` gibi süzerek.
+`node security-test.js`, `node backup-test.js`,
+`node assessment-v2/test-play.mjs`, `node assessment-v2/test-pilot.mjs` — ya da `node test.js api` gibi süzerek.
 
 - `dom-test.js` — jsdom ile akış, ekran geçişleri, oyun döngüsü, duraklatma,
   form doğrulaması, dil değişimi, görsel register ayrımı, JS hatası yokluğu.
@@ -165,6 +190,7 @@ Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
 - `posta-test.js` — Resend taşıyıcı hataları, gizli giriş bağlantısı ve API anahtarı sızıntı kontrolleri.
 - `privacy-test.js` — aydınlatma sürümü, ayrı izinler, geri çekme, kişisel veri erişimi ve silme.
 - `security-test.js` — 429 hız sınırı, proxy/TLS, Origin/Host kontrolü, güvenli loglama.
+- `assessment-v2/test-pilot.mjs` — üç oyunun 24 tohumlu tamamlama/replay, puansız kayıt ve HTTP izolasyonu.
 - `backup-test.js` — WAL veritabanından tutarlı anlık görüntü, SHA-256 manifest,
   bozulma tespiti ve ayrı dizine geri yükleme provası.
 - `db-test.js` — göç düzeni, kimlik/ölçüm ayrımı, metriklerin oturuma bağlılığı,
@@ -235,6 +261,10 @@ src/             ADAY arayüzü
   70-kesif.js    ┘
   90-report.js   arketip, boyut anlatısı, rol yakınlığı
   95-app.js      ekran akışı
+
+assessment-v2/   altı yeni oyun prototipi ve izole 3 oyunluk pilot
+  pilot.html      üç oyunluk MVP arayüzü (ES modules)
+  pilot-model.js  yalnız olgusal oyun gözlemi; kişilik motoru değil
 
 panel/           KURUM paneli — adayın tarayıcısına inmez
   00-head.html   kabuk register (açık, beyaz-mavi, kurumsal)
