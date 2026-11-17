@@ -86,6 +86,13 @@ function cookieJar() {
     ok(x.headers.get('cache-control') === 'no-store',
       'ozel tercihler cache edilebilir');
 
+    const yabanciTercihi = await call('POST', '/api/tercihlerim', {
+      adayId: 'Z'.repeat(26), havuz:true, arastirma:true,
+      metinSurumu: CFG.rizaMetinSurumu
+    });
+    ok(yabanciTercihi.code === 403 && db.riza.gecmis(id).length === 0,
+      'bir baska aday adina izin kaydi olustu');
+
     x = await call('POST', '/api/tercihlerim', {
       havuz:true, arastirma:false, metinSurumu:CFG.rizaMetinSurumu
     });
