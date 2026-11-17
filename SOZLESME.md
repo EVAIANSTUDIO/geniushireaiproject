@@ -127,7 +127,7 @@ server/            sunucu modülleri (sıfır bağımlılık, node: yerleşikler
   govde.js       JSON gövde okuma + boyut sınırı
   dogrulama.js   girdi doğrulama (API'ye gelen hiçbir değere güvenilmez)
   kimlik.js      jeton çerezi: kim olduğunu ve kendi verisi mi olduğunu sorar
-  gonderici.js   posta gönderici — lokalde göndermez, bağlantıyı döndürür
+  gonderici.js   yerelde sahte kutu, canlida Resend API e-postasi (sirlari env'den)
   pozisyon.js    pozisyon profili + öneri sıralaması (görev 17)
   routes/        her uç kendi dosyasında
     health.js    GET  /api/health
@@ -155,6 +155,7 @@ build.js           src/* -> dist/index.html
 bot-test.js        bot altı oyunu sonuna kadar oynar, metrikleri doğrular
 dom-test.js        akış + oyun döngüsü duman testi
 server-test.js     sunucu duman testi: uçlar, statik sunum, güvenlik, hatalar
+posta-test.js      gerçek/sahte posta taşıyıcı kontratı ve gizlilik testleri
 db-test.js         şema + veri modeli testi (bellekte çalışır, diske dokunmaz)
 api-test.js        API sözleşmesi testi — gerçek HTTP, bellekte veritabanı
 kal-test.js        M7 kalibrasyon hedefleri (dağılım makul mü)
@@ -280,7 +281,7 @@ numarayı ona göre seç. `server/` birleştirilmez — normal CommonJS modülle
   eğilimi ikili davranışa çökertir ve simülasyon motorun değil botun
   çözünürlüğünü ölçer. İkisi de aynı 33 metriği üretmek zorunda —
   `sim-test.js` bunu denetler.
-- **Sunucu loopback dışına bağlanamaz.** `server/app.js` bunu açılışta reddeder.
+- **Sunucu güvensiz şekilde ağa açılamaz.** `server/app.js` açılışta production ön kontrolünü uygular.
   Kimlik doğrulaması geldi (görev 5) ama kural kalkmadı: canlıya çıkmak ayrı bir
   karardır (A dalı) ve kapatılmamış bir kapı oraya kazayla sızmamalı.
 - **Belgeler koda uymak zorunda ve bu testlidir.** `belge-test.js`, SOZLESME.md'nin
