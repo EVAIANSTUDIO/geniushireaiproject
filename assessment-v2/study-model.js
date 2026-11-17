@@ -140,9 +140,19 @@ export function exportStudySession(session) {
   /* Explicit data minimization: no raw actions, IP, user-agent, names, emails,
      exact timestamps, HEXACO dimensions or free-text identifiers. */
   return {
-    protocol:STUDY_VERSION,recordKind:'anonymous-usability-feasibility-only',
+    protocol:STUDY_VERSION,recordKind:'pseudonymous-usability-feasibility-only',
     sessionId:session.sessionId,device:session.device,
     orderIndex:session.orderIndex,order:clean(session.order),
-    games:clean(session.entries),complete:true
+    games:session.entries.map(e=>({
+      gameId:e.gameId,completed:e.completed,
+      clarity:e.clarity,ease:e.ease,enjoyment:e.enjoyment,hints:e.hints,
+      firstMoveIndependent:e.firstMoveIndependent,reason:e.reason,
+      observation:e.observation?{
+        completedActions:e.observation.completedActions,
+        inspections:e.observation.inspections,
+        experiments:e.observation.experiments,
+        activeSeconds:e.observation.activeSeconds
+      }:null
+    })),complete:true
   };
 }
