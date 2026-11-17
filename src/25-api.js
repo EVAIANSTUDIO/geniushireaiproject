@@ -173,6 +173,9 @@ GH.API = {
       if (veri.girisGerekli) {
         this.durum.girisGerekli = true;
         this.durum.girisBagi = veri.bag || null;
+        /* Kayıtlı adresin sahibi doğrulanmadan tercihleri YAZMA.
+           Yeni seçimler girişten sonra gizlilik ekranında yapılabilir. */
+        this.kuyruk = this.kuyruk.filter(x => x.ad !== 'tercihler');
       } else {
         this.durum.adayId = veri.adayId;
         this.durum.dogrulanmis = !!veri.dogrulanmis;
@@ -269,6 +272,7 @@ GH.API = {
 
 const YOLLAR = {
   kayit:  '/api/kayit',
+  tercihler: '/api/tercihlerim',
   riza:   '/api/riza',
   oturum: '/api/oturum',
   profil: '/api/profil',
