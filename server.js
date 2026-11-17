@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const CFG = require('./server/config.js');
-const { createApp, acikOkumaDenetimi } = require('./server/app.js');
+const { createApp, acikOkumaDenetimi, canliYayinDenetimi } = require('./server/app.js');
 const veri = require('./server/db');
 
 const indexPath = path.join(CFG.root, CFG.index);
@@ -21,6 +21,10 @@ if (!fs.existsSync(indexPath)) {
 
 try {
   acikOkumaDenetimi(CFG.host);
+  canliYayinDenetimi(CFG, {
+    ortam: process.env.GH_ENV,
+    gercekPosta: require('./server/gonderici.js').gercekPosta === true
+  });
 } catch (e) {
   console.error('HATA: ' + e.message);
   process.exit(1);
