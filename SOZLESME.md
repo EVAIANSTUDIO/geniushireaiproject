@@ -107,6 +107,18 @@ kimlikle bağlantılı verilerin tam silme talebi ayrıca doğrulanmış giriş 
 Metin, veri sorumlusu ve yurt dışına aktarım mekanizması hukuk danışmanı
 tarafından tamamlanmadan gerçek kişilere açılmamalıdır.
 
+### Kasım 2026 — canlı güvenlik ve yedekleme
+
+Üretimde Node yalnızca loopback'te çalışır ve güvenilir Nginx
+reverse proxy'den gelen HTTPS/Host/Origin başlıkları doğrulanır.
+Nginx IP bazlı hız sınırı asıl korumadır; Node'un süreç içi
+sınırı ek korumadır ve tek başına çoklu instance güvenliği değildir.
+Hata loglarında kişisel URL/kod yazılmaz. SQLite WAL kipinde
+aktif `.db` dosyası doğrudan kopyalanmaz: sürücü `VACUUM INTO`
+ile tutarlı snapshot alır; SHA-256, bütünlük ve bağımsız
+restore provası uygulanır. Gerçek DNS, TLS, sunucu, saklama
+ve uzak şifreli yedekleme operasyonel hazırlık ve onay gerektirir.
+
 ## Dosya yapısı
 
 ```
@@ -133,6 +145,7 @@ db-kur.js          boş veritabanını tek komutla kurar (göçleri uygular)
 server/            sunucu modülleri (sıfır bağımlılık, node: yerleşikleri)
   config.js      ayarlanabilir her şey: port, kök, dbPath, sınırlar
   app.js         istek hattı: API rotaları -> statik dosyalar -> 404
+  guvenlik.js    loopback proxy/Origin/TLS korumasi, rate-limit ve log yolu temizleme
   router.js      (yöntem, yol) -> işleyici
   respond.js     cevap yardımcıları; hata gövdesi tek biçim: { error: {code} }
   static.js      dist/ sunumu — kök dışına çıkma korumalı
@@ -170,6 +183,8 @@ build.js           src/* -> dist/index.html
 bot-test.js        bot altı oyunu sonuna kadar oynar, metrikleri doğrular
 dom-test.js        akış + oyun döngüsü duman testi
 server-test.js     sunucu duman testi: uçlar, statik sunum, güvenlik, hatalar
+security-test.js   production proxy/Origin/Host, rate limit ve gizli URL testi
+backup-test.js     SQLite WAL snapshot, dosya izinleri ve restore provasi
 posta-test.js      gerçek/sahte posta taşıyıcı kontratı ve gizlilik testleri
 privacy-test.js    aydinlatma, bagimsiz izin, haklar ve tam silme testleri
 db-test.js         şema + veri modeli testi (bellekte çalışır, diske dokunmaz)
@@ -192,6 +207,8 @@ sim-oyuncu.js      OLASILIKLI nüfus botu — yalnız simülasyon kullanır
 sim.js             M6 bataryası: node sim.js 1000 --yaz
 sim-rapor.js       batarya çıktısını docs/m6-simulasyon.md'ye çevirir
 test.js            hepsini sırayla çalıştırır
+ops/backup.js      WAL uyumlu tutarli yedek ve SHA-256 manifest
+ops/backup-daily.js zamanlanabilir yedek+restore provasi
 ```
 
 `src/` içindeki dosyalar isim sırasına göre birleştirilir. Yeni dosya eklerken
