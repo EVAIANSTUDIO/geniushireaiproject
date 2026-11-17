@@ -23,6 +23,9 @@ module.exports = {
 
   /* Rıza metninin sürümü — her rıza kaydına yazılır, KVKK ispat yükü bizde. */
   rizaMetinSurumu: process.env.GH_RIZA_SURUM || '1',
+  aydinlatmaSurumu: '2026-11-beta-1',
+  kvkkKati: process.env.GH_KVKK_KATI === '1',
+  hukukOnayiKaydi: process.env.GH_HUKUK_ONAY_KAYDI || '',
 
   /* Sınırlar */
   bodyLimitBytes: num(process.env.GH_BODY_LIMIT, 256 * 1024),
