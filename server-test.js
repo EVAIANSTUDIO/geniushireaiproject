@@ -94,6 +94,37 @@ function head(s) { console.log('\n' + s); }
     const hd = await fetch(base + '/', { method: 'HEAD' });
     ok(hd.status === 200, 'HEAD / 200 değil');
     ok(Number(hd.headers.get('content-length')) > 0, 'HEAD içerik uzunluğu yok');
+
+    /* ---------- 6. Canli yayin guvenlik kapisi ---------- */
+    head('6) Canli yayin on-kontrolu');
+    const { canliYayinDenetimi } = require('./server/app.js');
+    const config = {
+      ...CFG, host: '127.0.0.1', tabanAdres: null,
+      girisBagiCevaptaDonsun: true, guvenliCerez: false
+    };
+    const hata = (cfg, opts) => {
+      try { canliYayinDenetimi(cfg, opts); return ''; }
+      catch (e) { return String(e.message); }
+    };
+    ok(!hata(config, { ortam: 'development' }),
+       'yerel gelistirme guvenlik kilidine takildi');
+    ok(hata({ ...config, host: '0.0.0.0' }, { ortam: 'development' }).includes('GH_ENV=production'),
+       'agdan erisilebilir sunucu production bayragi olmadan reddedilmiyor');
+    const canliHata = hata(config, { ortam: 'production', gercekPosta: false });
+    ok(canliHata.includes('GH_GIRIS_BAGI_DONSUN=0'),
+       'canli ortamda API yanitinda giris baglantisi acik kalabiliyor');
+    ok(canliHata.includes('GH_GUVENLI_CEREZ=1'),
+       'canli ortamda guvensiz cerez kabul ediliyor');
+    ok(canliHata.includes('GH_TABAN_ADRES'),
+       'canli ortamda HTTPS taban adres zorunlu degil');
+    ok(canliHata.includes('sahte posta'),
+       'canli ortamda sahte e-posta gondericisi kabul ediliyor');
+    ok(!hata({
+      ...config, girisBagiCevaptaDonsun: false, guvenliCerez: true,
+      tabanAdres: 'https://geniushire.example'
+    }, { ortam: 'production', gercekPosta: true }),
+       'tum kosullar saglaninca canli yayin kilidi yanlis ret veriyor');
+
   } catch (err) {
     fails++;
     console.log('  ✗ beklenmeyen hata: ' + (err && err.stack || err));
