@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, work/nov26-production-launch-gate]
   push:
-    branches: [work/nov26-production-launch-gate, work/nov26-transactional-email, work/nov26-privacy-consent, work/nov26-production-hardening, work/nov26-three-game-pilot]
+    branches: [work/nov26-production-launch-gate, work/nov26-transactional-email, work/nov26-privacy-consent, work/nov26-production-hardening, work/nov26-three-game-pilot, work/nov26-human-pilot-protocol]
   workflow_dispatch:
 
 permissions:
