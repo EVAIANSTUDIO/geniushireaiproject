@@ -29,6 +29,7 @@ const ADIMLAR = [
   ['ornek-test.js',  '100 örnek aday havuzu'],
   ['kurum-test.js',  'kurum raporu + panel'],
   ['server-test.js', 'sunucu'],
+  ['posta-test.js',  'gercek e-posta tasiyici kontrati'],
   ['db-test.js',     'şema + veri modeli'],
   ['api-test.js',    'API sözleşmesi'],
   ['akis-test.js',   'ön yüz + sunucu birlikte'],

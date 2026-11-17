@@ -34,7 +34,7 @@ module.exports = function kayitRotalari(router) {
     if (varolan) {
       const sahip = kimlik.kim(req);
       if (!sahip || sahip.adayId !== varolan.id) {
-        girisBagiGonder(req, varolan);
+        await girisBagiGonder(req, varolan);
         return respond.json(res, 200, {
           yeniMi: false,
           girisGerekli: true,

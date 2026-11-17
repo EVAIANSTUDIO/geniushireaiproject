@@ -85,6 +85,20 @@ Veritabanı **tek dosyadır** (`data/geniushire.db`, `.gitignore`'da). Yedek =
 o dosyayı kopyalamak. Ağ sürücüsü ya da bulut klasörü SQLite'ın dosya kilidini
 desteklemez; oralarda `GH_DB` ile yerel bir yol verilmeli.
 
+## Gerçek e-posta gönderimi (Aralık beta hazırlığı)
+
+Yerel demo her zamanki gibi sahte posta kutusunu kullanır; testler dış servise
+bağlanmaz. İşlem e-postaları için production hedefinde **Resend REST API**
+kullanılır (Node `fetch`, ek paket yok). Kurulum ve sınırlar: [docs/canli-posta.md](docs/canli-posta.md).
+
+Canlı ortamda doğrulanmış gönderen alan adı, `GH_POSTA_SAGLAYICI=resend`,
+`GH_RESEND_API_KEY`, `GH_POSTA_GONDEREN`, `GH_GIRIS_BAGI_DONSUN=0`,
+`GH_GUVENLI_CEREZ=1`, HTTPS taban adres ve `GH_ENV=production` gerekir.
+E-posta servisi mesajı kabul etmezse API başarılı gönderim dönmez;
+bağlantı içeren e-posta sağlayıcıdan kabul alsa dahi **teslim edildiği**
+garanti edilmez. Gerçek servis kabul testi, domain doğrulaması ve DNS ayarları
+canlıya çıkış öncesi ayrıca yapılacaktır.
+
 ## Test
 
 ```bash
@@ -94,7 +108,7 @@ node test.js
 Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
 `node build.js`, `node dom-test.js`, `node bot-test.js`, `node server-test.js`,
 `node db-test.js`, `node api-test.js`, `node uctan-uca-test.js`,
-`node belge-test.js` — ya da `node test.js api` gibi süzerek.
+`node posta-test.js`, `node belge-test.js` — ya da `node test.js api` gibi süzerek.
 
 - `dom-test.js` — jsdom ile akış, ekran geçişleri, oyun döngüsü, duraklatma,
   form doğrulaması, dil değişimi, görsel register ayrımı, JS hatası yokluğu.
@@ -103,6 +117,7 @@ Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
   doğru çalıştığını ve `docs/metrics.md`'nin koda uyduğunu denetler.
 - `server-test.js` — sunucuyu rastgele bir portta kaldırır; `/api/health`,
   statik sunum, kök dışına çıkma koruması, 404/405 davranışı ve HEAD.
+- `posta-test.js` — Resend taşıyıcı hataları, gizli giriş bağlantısı ve API anahtarı sızıntı kontrolleri.
 - `db-test.js` — göç düzeni, kimlik/ölçüm ayrımı, metriklerin oturuma bağlılığı,
   `null` metriğin korunması, rızanın sürümlü ve yalnızca eklenir olması ve
   **silme sonrası anonim kayıttan kişiye geri dönülemediği**. Bellekte çalışır.

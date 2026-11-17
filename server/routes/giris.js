@@ -24,13 +24,13 @@ function tabanAdres(req) {
   return 'http://' + host;
 }
 
-/* Anahtarı üretir, sahte gönderici ile yollar, bağlantıyı döner. */
-function girisBagiGonder(req, aday) {
+/* Tek kullanımlik anahtar e-posta tasiyicisi kabul edene kadar donulmez. */
+async function girisBagiGonder(req, aday) {
   const anahtar = req.gh.db.kimlik.girisAnahtariUret(aday.id, CFG.girisAnahtariOmruMs);
   const bag = tabanAdres(req) + '/#giris=' + encodeURIComponent(anahtar);
   const dk = Math.round(CFG.girisAnahtariOmruMs / 60000);
 
-  gonderici.gonder({
+  await gonderici.gonder({
     kime: aday.eposta,
     konu: 'GeniusHire giriş bağlantın',
     bag,
@@ -48,7 +48,7 @@ module.exports = function girisRotalari(router) {
     const aday = req.gh.db.aday.epostayla(eposta);
 
     let bag = null;
-    if (aday) bag = girisBagiGonder(req, aday);
+    if (aday) bag = await girisBagiGonder(req, aday);
 
     /* Cevap her iki durumda da aynı. Lokalde bağlantı da dönüyor ki e-posta
        servisi olmadan demo yürüsün; gerçek ortamda bu KAPALI olmalı. */
