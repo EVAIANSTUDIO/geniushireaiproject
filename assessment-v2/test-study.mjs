@@ -4,6 +4,8 @@
    tamper rejection, absence of PII and isolated HTTP assets. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
@@ -12,8 +14,9 @@ import {buildPilotRecord,PILOT_ORDER} from './pilot-model.js';
 import {
   STUDY_VERSION,SIX_ORDERS,STUDY_KEY,RECEIPT_KEY,
   createStudySession,nextStudyGame,receiptFromGame,
-  appendStudyEntry,validateStudySession,exportStudySession
+  appendStudyEntry,validateStudySession,exportStudySession,verifyStudyExport
 } from './study-model.js';
+import {analyzeStudyExports} from './study-analysis.js';
 
 const require=createRequire(import.meta.url);
 const {createApp}=require('../server/app.js');
@@ -69,6 +72,7 @@ fails(()=>createStudySession({sessionId:'UX-000000000000',orderIndex:0,
 fails(()=>createStudySession({sessionId:'person@work.com',orderIndex:0,
   device:'mobile',adult:true,voluntary:true}),'personally identifying ID rejected');
 
+const exportsForAnalysis=[];
 const records={};
 for(const [i,g] of PILOT_ORDER.entries())records[g]=finishedRecord(g,i+17);
 for(let i=0;i<6;i++){
@@ -95,6 +99,8 @@ for(let i=0;i<6;i++){
  ok(nextStudyGame(study)===null,'study completed after 3 games');
  ok(validateStudySession(study),'final session validates');
  const exported=exportStudySession(study);
+ ok(verifyStudyExport(exported).complete,'downloaded file integrity/shape');
+ exportsForAnalysis.push(exported);
  ok(exported.complete && exported.games.length===3,'complete export carries 3 games');
  ok(exported.recordKind==='pseudonymous-usability-feasibility-only',
    're-identification risk must not be described as anonymous');
@@ -103,6 +109,42 @@ for(let i=0;i<6;i++){
  for(const field of ['events','hexaco','traits','fitScore','email','userAgent','ipAddress'])
    ok(!asText.includes('"'+field+'"'),'sensitive field not in export: '+field);
 }
+
+const aggregate=analyzeStudyExports(exportsForAnalysis);
+ok(aggregate.participants===6,'aggregate participant count');
+ok(aggregate.uxReviewGate==='insufficient_initial_users',
+  'small technical pilot must not be marked ready');
+for(const r of aggregate.games) {
+  ok(r.participants===6 && r.completed===6 && r.completionPct===100,
+     'aggregate factual completion');
+  ok(r.medianClarity===4 && r.medianEase===5,
+     'ordinal response median calculation');
+}
+fails(()=>analyzeStudyExports([exportsForAnalysis[0],exportsForAnalysis[0]]),
+  'duplicate participant exports must be rejected');
+const leaked=structuredClone(exportsForAnalysis[0]);
+leaked.email='someone@example.org';
+fails(()=>verifyStudyExport(leaked),'unexpected fields in downloaded file rejected');
+const ten=exportsForAnalysis.concat(exportsForAnalysis.slice(0,4).map((x,i)=>({
+  ...x,sessionId:'UX-'+(10+i).toString(16).padStart(12,'0')
+})));
+const tenReport=analyzeStudyExports(ten);
+ok(tenReport.participants===10 && tenReport.uxReviewGate==='thresholds_met',
+  'predeclared UX-only threshold requires >=10 users');
+ok(!JSON.stringify(tenReport).includes('sessionId'),
+  'aggregate report must not contain individual session tokens');
+
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gh-ux-analysis-test-'));
+try{
+ const file=path.join(temp,'sample.json');
+ fs.writeFileSync(file,JSON.stringify(exportsForAnalysis[0]));
+ const out=spawnSync(process.execPath,[path.join(dirname,'../ops/analyze-ux.mjs'),file],
+   {encoding:'utf8'});
+ ok(out.status===0,'offline analysis CLI executes');
+ ok(JSON.parse(out.stdout).participants===1,'CLI emits aggregate summary');
+ ok(!out.stdout.includes(exportsForAnalysis[0].sessionId),
+   'CLI must not reveal participant token');
+}finally{fs.rmSync(temp,{recursive:true,force:true});}
 
 const skippedSession=createStudySession({sessionId:'UX-abcdabcdef12',orderIndex:3,
   device:'tablet',adult:true,voluntary:true});
@@ -162,7 +204,7 @@ try{
   ok(response.status===200 && response.headers.get('content-type').includes(t),
     'study asset served from public candidate shell '+p);
  }
- for(const p of ['/pilot/test-study.mjs','/pilot/test-play.mjs',
+ for(const p of ['/pilot/test-study.mjs','/pilot/study-analysis.js','/pilot/test-play.mjs',
                   '/pilot/assessment.html','/pilot/server.cjs']){
    ok((await fetch(url+p)).status===404,'dev-only source unexpectedly public '+p);
  }
