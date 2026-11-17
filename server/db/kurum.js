@@ -17,6 +17,7 @@
 
 const crypto = require('node:crypto');
 const id = require('./id.js');
+const CFG = require('../config.js');
 
 const sirUret = () => crypto.randomBytes(32).toString('base64url');
 const ozetle = (s) => crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
@@ -33,12 +34,18 @@ const SON_OTURUM = `(
 
 /* Havuza girme şartı — tek yerde, çünkü sayım ile listeleme aynı tanımı
    kullanmak zorunda. İki yerde tutulsaydı "247 aday" der, 231 gösterirdik. */
+const GUNCEL_RIZA_SART = CFG.kvkkKati
+  ? "AND r.metin_surumu = '" + String(CFG.rizaMetinSurumu).replace(/'/g, "''") + "'"
+  : '';
+
 const HAVUZ_SART = `
   a.eposta_dogrulandi = 1
   AND EXISTS (
     SELECT 1 FROM riza r
     WHERE r.aday_id = a.id AND r.tur = 'havuz' AND r.verildi = 1
-      AND r.at = (SELECT MAX(r2.at) FROM riza r2 WHERE r2.aday_id = a.id AND r2.tur = 'havuz')
+      AND r.id = (SELECT r2.id FROM riza r2 WHERE r2.aday_id = a.id
+                  AND r2.tur = 'havuz' ORDER BY r2.at DESC, r2.id DESC LIMIT 1)
+      ${GUNCEL_RIZA_SART}
   )
   AND EXISTS (
     SELECT 1 FROM oturum o WHERE o.aday_id = a.id AND o.gecersiz = 0
