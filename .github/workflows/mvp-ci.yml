@@ -2,9 +2,9 @@ name: GeniusHire MVP checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, work/nov26-production-launch-gate]
   push:
-    branches: [work/nov26-production-launch-gate]
+    branches: [work/nov26-production-launch-gate, work/nov26-transactional-email]
   workflow_dispatch:
 
 permissions:
