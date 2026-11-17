@@ -20,6 +20,7 @@ function createRoutes() {
   require('./routes/profil.js')(router);
   require('./routes/oturum.js')(router);
   require('./routes/giris.js')(router);
+  require('./routes/tercihler.js')(router);
   require('./routes/kurum.js')(router);
   return router;
 }
@@ -66,6 +67,8 @@ function canliYayinDenetimi(cfg, opts) {
     sorunlar.push('gecerli herkese acik HTTPS taban adresi gerekli: GH_TABAN_ADRES');
   }
   if (o.gercekPosta !== true) sorunlar.push('sahte posta gondericisi canli ortamda kullanilamaz (A8)');
+  if (cfg.kvkkKati !== true) sorunlar.push('guncel aydinlatma/riza korumasi gerekli: GH_KVKK_KATI=1');
+  if (!cfg.hukukOnayiKaydi) sorunlar.push('KVKK metinleri hukuk onay kaydi gerekli: GH_HUKUK_ONAY_KAYDI');
   if (sorunlar.length) throw new Error('GeniusHire canli yayin engellendi:\n - ' + sorunlar.join('\n - '));
 }
 
