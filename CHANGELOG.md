@@ -1,5 +1,30 @@
 # CHANGELOG
 
+## 2026-11-17 — MVP görev 4: proxy/TLS güvenliği ve SQLite yedek provası
+
+- Üretim sunucusu yalnızca **loopback Node + Nginx TLS reverse proxy**
+  topolojisinde çalışacak şekilde ön kontrole bağlandı. Doğrudan public
+  Node host adresi, proxy olmayan bağlantı, geçersiz Host/Origin ve
+  HTTPS dışındaki istekler üretimde reddedilir.
+- `server/guvenlik.js` ile işlem e-postası/giriş/hesap silme API'leri
+  için süreç içi hız sınırı ve 429 `Retry-After` eklendi; asıl per-IP
+  kısıtlar Nginx örneğinde bulunur. Header'lar CSP, no-referrer,
+  no-frame, nosniff, Permissions Policy koruması taşır.
+- Hata günlüklerinde doğrulama kodları ve aday ID'leri maskelenir;
+  üretimde beklenmeyen hata nesneleri ham olarak loglanmaz.
+- `VACUUM INTO` ile WAL dostu SQLite snapshot;
+  `ops/backup.js` SHA-256, bütünlük ve yabancı anahtar kontrolü;
+  geri yükleme provası, özel dosya izinleri. Sistem servisi/timer ve
+  örnek Nginx yapılandırması eklendi.
+- `security-test.js`, `backup-test.js` CI zincirine eklendi; testler
+  sentetik/geçici veri kullanır, gerçek aday verisi toplanmadı.
+- Talimatlar `docs/canli-altyapi.md` içinde. Gerçek VPS/domain/TLS,
+  güvenlik duvarı, timer etkinleştirme, şifreli uzak yedek, gerçek
+  restore, telefon testleri, posta/avukat onayı henüz yapılmadı.
+- PR #7 ayrı dalda; `main` ile birleştirilmedi, canlıya çıkılmadı.
+
+---
+
 ## 2026-11-17 — MVP görev 3: aydınlatma / bağımsız izinler / veri hakları
 
 - Kullanıcının e-postası aydınlatma bağlantısı ve ayrı izin ekranı

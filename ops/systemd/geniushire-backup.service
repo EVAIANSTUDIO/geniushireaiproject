@@ -1,0 +1,17 @@
+[Unit]
+Description=GeniusHire verified daily SQLite snapshot
+After=geniushire.service
+
+[Service]
+Type=oneshot
+User=geniushire
+Group=geniushire
+WorkingDirectory=/opt/geniushire
+EnvironmentFile=/etc/geniushire/gh.env
+ExecStart=/usr/bin/node /opt/geniushire/ops/backup-daily.js
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/geniushire /var/backups/geniushire
+ProtectHome=true

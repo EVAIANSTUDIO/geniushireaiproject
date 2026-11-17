@@ -84,9 +84,32 @@ node db-kur.js --sifirla    # dosyayı silip sıfırdan kurar
 GH_DB=/baska/yol.db node db-kur.js
 ```
 
-Veritabanı **tek dosyadır** (`data/geniushire.db`, `.gitignore`'da). Yedek =
-o dosyayı kopyalamak. Ağ sürücüsü ya da bulut klasörü SQLite'ın dosya kilidini
-desteklemez; oralarda `GH_DB` ile yerel bir yol verilmeli.
+Veritabanı **WAL kipinde birden fazla dosya kullanabilir**. Canlı sistemde
+`*.db` dosyasını tek başına kopyalamak güvenli yedek değildir.
+Tutarlı ve kontrol edilen SQLite anlık görüntüsü için
+`node ops/backup.js create` ve `node ops/backup.js drill <yedek.db>`
+kullanılır; bkz. [canlı altyapı kılavuzu](docs/canli-altyapi.md).
+Ağ sürücüsü ya da bulut klasörü SQLite'ın kilidini desteklemez;
+`GH_DB` yerel diskte tutulmalıdır.
+
+## Üretim altyapısı / yedek ve kötüye kullanım koruması (Kasım MVP)
+
+- Nginx TLS 1.2/1.3 ve HTTPS uç noktası için
+  [örnek konfigürasyon](ops/nginx/geniushire.conf) eklendi;
+  Node **yalnızca 127.0.0.1** üzerinde dinler, proxy başlıkları yalnız
+  bu yerel ters proxy üzerinden kabul edilir.
+- Giriş ve genel API için katmanlı istek sınırları; 429 ve `Retry-After`;
+  üretimde Origin/Host/HTTPS kontrolü, gizlilik ve tarayıcı güvenlik
+  başlıkları; loglarda doğrulama kodu/URL gizleme eklendi.
+- SQLite `VACUUM INTO` kullanılarak WAL uyumlu anlık görüntü; bütünlük
+  denetimi, SHA-256 özeti, dosya izinleri ve geçici dizine geri
+  yükleme provası. Günlük zamanlayıcı şablonu mevcut.
+- **Gerçek alan adı, DNS, sertifika, VPS, zamanlanmış yedek, şifreli
+  uzak kopya ve gerçek sunucuda geri yükleme henüz yapılandırılmadı.**
+  Canlıya çıkış için `GH_PROXY_LOCAL=1`, `GH_BACKUP_DIR`,
+  `GH_BACKUP_HAZIR_KAYDI` ve önceki hukuk/posta kapıları zorunlu.
+  Ortam bayrağı gerçek denetim/teslim yerine geçmez.
+- Ayrıntılar: [Üretim kurulumu ve kontrol listesi](docs/canli-altyapi.md).
 
 ## Gizlilik ve izinler (Kasım MVP)
 
@@ -129,7 +152,8 @@ node test.js
 Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
 `node build.js`, `node dom-test.js`, `node bot-test.js`, `node server-test.js`,
 `node db-test.js`, `node api-test.js`, `node uctan-uca-test.js`,
-`node posta-test.js`, `node belge-test.js`, `node privacy-test.js` — ya da `node test.js api` gibi süzerek.
+`node posta-test.js`, `node belge-test.js`, `node privacy-test.js`,
+`node security-test.js`, `node backup-test.js` — ya da `node test.js api` gibi süzerek.
 
 - `dom-test.js` — jsdom ile akış, ekran geçişleri, oyun döngüsü, duraklatma,
   form doğrulaması, dil değişimi, görsel register ayrımı, JS hatası yokluğu.
@@ -140,6 +164,9 @@ Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
   statik sunum, kök dışına çıkma koruması, 404/405 davranışı ve HEAD.
 - `posta-test.js` — Resend taşıyıcı hataları, gizli giriş bağlantısı ve API anahtarı sızıntı kontrolleri.
 - `privacy-test.js` — aydınlatma sürümü, ayrı izinler, geri çekme, kişisel veri erişimi ve silme.
+- `security-test.js` — 429 hız sınırı, proxy/TLS, Origin/Host kontrolü, güvenli loglama.
+- `backup-test.js` — WAL veritabanından tutarlı anlık görüntü, SHA-256 manifest,
+  bozulma tespiti ve ayrı dizine geri yükleme provası.
 - `db-test.js` — göç düzeni, kimlik/ölçüm ayrımı, metriklerin oturuma bağlılığı,
   `null` metriğin korunması, rızanın sürümlü ve yalnızca eklenir olması ve
   **silme sonrası anonim kayıttan kişiye geri dönülemediği**. Bellekte çalışır.
@@ -214,8 +241,8 @@ panel/           KURUM paneli — adayın tarayıcısına inmez
   10-panel.js    giriş, havuz + filtre, kısa liste, karşılaştırma, sıralama, rapor
 
 server/          sıfır bağımlılık, yalnız node: yerleşikleri
-  app.js config.js router.js respond.js static.js govde.js dogrulama.js kimlik.js
-  gonderici.js   lokalde posta göndermez, bağlantıyı döndürür
+  app.js config.js router.js respond.js static.js govde.js dogrulama.js kimlik.js guvenlik.js
+  gonderici.js   yerelde sahte posta, gerçek modda Resend taşıyıcısı
   motor.js       ölçüm motorunu src/ten yükler — ön yüzle AYNI DOSYA
   kurum-rapor.js kurum raporu + karşılaştırma
   pozisyon.js    pozisyon profili + öneri sıralaması

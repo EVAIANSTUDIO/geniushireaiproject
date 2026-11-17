@@ -29,6 +29,8 @@ const ADIMLAR = [
   ['ornek-test.js',  '100 örnek aday havuzu'],
   ['kurum-test.js',  'kurum raporu + panel'],
   ['server-test.js', 'sunucu'],
+  ['security-test.js', 'proxy/TLS ve rate-limit guvenligi'],
+  ['backup-test.js', 'SQLite yedek ve restore provasi'],
   ['posta-test.js',  'gercek e-posta tasiyici kontrati'],
   ['privacy-test.js', 'aydinlatma / izin / haklar'],
   ['db-test.js',     'şema + veri modeli'],

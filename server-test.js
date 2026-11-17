@@ -122,7 +122,9 @@ function head(s) { console.log('\n' + s); }
     ok(!hata({
       ...config, girisBagiCevaptaDonsun: false, guvenliCerez: true,
       tabanAdres: 'https://geniushire.example',
-      kvkkKati: true, hukukOnayiKaydi: 'test-approval'
+      kvkkKati: true, hukukOnayiKaydi: 'test-approval',
+      trustLocalProxy: true, backupDir: '/private/gh-backups',
+      backupReadyRecord: 'backup-drill-tested'
     }, { ortam: 'production', gercekPosta: true }),
        'tum kosullar saglaninca canli yayin kilidi yanlis ret veriyor');
 

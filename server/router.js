@@ -6,6 +6,8 @@
 'use strict';
 
 const respond = require('./respond.js');
+const CFG = require('./config.js');
+const { safeLogPath } = require('./guvenlik.js');
 
 function parcala(yol) {
   return yol.split('/').filter(Boolean);
@@ -69,7 +71,9 @@ function createRouter() {
       respond.fail(res, err.ghDurum, err.ghKod || 'gecersiz_girdi', err.message);
       return;
     }
-    console.error('[gh] rota hatası ' + req.method + ' ' + req.gh.path, err);
+    const safe = safeLogPath(req.gh.path);
+    if (CFG.production) console.error('[gh] beklenmeyen rota hatasi ' + req.method + ' ' + safe);
+    else console.error('[gh] rota hatası ' + req.method + ' ' + safe, err);
     respond.serverError(res);
   }
 

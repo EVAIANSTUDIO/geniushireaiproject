@@ -1,0 +1,28 @@
+[Unit]
+Description=GeniusHire Node backend (loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=geniushire
+Group=geniushire
+WorkingDirectory=/opt/geniushire
+EnvironmentFile=/etc/geniushire/gh.env
+ExecStart=/usr/bin/node /opt/geniushire/server.js
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/geniushire /var/backups/geniushire
+CapabilityBoundingSet=
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryDenyWriteExecute=false
+
+[Install]
+WantedBy=multi-user.target

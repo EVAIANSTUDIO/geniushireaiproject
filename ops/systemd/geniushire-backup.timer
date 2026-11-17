@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily GeniusHire backup and local restore rehearsal
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=geniushire-backup.service
+
+[Install]
+WantedBy=timers.target

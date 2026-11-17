@@ -53,7 +53,7 @@ server.listen(CFG.port, CFG.host, () => {
   console.log('GeniusHire sunucu: ' + base);
   console.log('  arayüz      ' + base + '/');
   console.log('  sağlık      ' + base + '/api/health');
-  console.log('  veritabanı  ' + CFG.dbPath + '  (şema ' + db.semaSurumu() + ')');
+  console.log('  veritabanı  ' + (CFG.production ? '[private]' : CFG.dbPath) + '  (şema ' + db.semaSurumu() + ')');
   console.log('durdurmak için Ctrl+C');
 });
 

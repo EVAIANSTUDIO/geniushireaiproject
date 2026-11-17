@@ -12,6 +12,7 @@ const respond = require('./respond.js');
 const staticFiles = require('./static.js');
 const { createRouter } = require('./router.js');
 const health = require('./routes/health.js');
+const { createGuvenlik, safeLogPath } = require('./guvenlik.js');
 
 function createRoutes() {
   const router = createRouter();
@@ -67,6 +68,10 @@ function canliYayinDenetimi(cfg, opts) {
     sorunlar.push('gecerli herkese acik HTTPS taban adresi gerekli: GH_TABAN_ADRES');
   }
   if (o.gercekPosta !== true) sorunlar.push('sahte posta gondericisi canli ortamda kullanilamaz (A8)');
+  if (cfg.trustLocalProxy !== true || !loopbackMi(cfg.host))
+    sorunlar.push('canli Node sadece loopback Nginx proxy arkasinda acilmali: GH_PROXY_LOCAL=1, GH_HOST=127.0.0.1');
+  if (!cfg.backupDir || !cfg.backupReadyRecord)
+    sorunlar.push('dogrulanmis yedek/restore provasi ve konumu gerekli: GH_BACKUP_DIR, GH_BACKUP_HAZIR_KAYDI');
   if (cfg.kvkkKati !== true) sorunlar.push('guncel aydinlatma/riza korumasi gerekli: GH_KVKK_KATI=1');
   if (!cfg.hukukOnayiKaydi) sorunlar.push('KVKK metinleri hukuk onay kaydi gerekli: GH_HUKUK_ONAY_KAYDI');
   if (sorunlar.length) throw new Error('GeniusHire canli yayin engellendi:\n - ' + sorunlar.join('\n - '));
@@ -76,23 +81,27 @@ function createApp(opts) {
   const o = opts || {};
   if (!o.db) throw new Error('createApp: veritabanı bağlantısı zorunlu (opts.db)');
   const router = createRoutes();
+  const guard = createGuvenlik(o.guvenlikCfg || CFG, o.guvenlikOpts);
 
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
-    req.gh = { path: url.pathname, query: url.searchParams, params: {}, db: o.db };
-
     try {
+      /* URL base must not derive from untrusted Host header. */
+      const url = new URL(req.url, 'http://localhost');
+      req.gh = { path: url.pathname, query: url.searchParams, params: {}, db: o.db };
+      if (!guard.check(req, res, url.pathname)) return;
       if (router.handle(req, res)) return;
       if (staticFiles.serve(req, res)) return;
       respond.notFound(res, req.gh.path.startsWith('/api/') ? 'bilinmeyen uç' : 'dosya yok');
     } catch (err) {
-      console.error('[gh] istek hatası ' + req.method + ' ' + req.url, err);
+      const safe = safeLogPath(req.gh && req.gh.path || '/unknown');
+      if (CFG.production) console.error('[gh] beklenmeyen istek hatasi ' + req.method + ' ' + safe);
+      else console.error('[gh] istek hatasi ' + req.method + ' ' + safe, err);
       respond.serverError(res);
     }
   });
 
   server.requestTimeout = CFG.requestTimeoutMs;
-  server.gh = { db: o.db };
+  server.gh = { db: o.db, guard };
   return server;
 }
 
