@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 2026-11-17 — Aralık beta: işlem e-postası taşıyıcısı (görev 2)
+
+- Yerel sahte posta kutusu korunurken `server/gonderici.js` içerisine
+  Resend REST API göndereni eklendi; gerçek gönderimde `fetch` kullanılıyor,
+  ilave npm bağımlılığı yok.
+- Gerçek mod: `GH_POSTA_SAGLAYICI=resend`,
+  `GH_RESEND_API_KEY` ve doğrulanmış `GH_POSTA_GONDEREN` gerektirir.
+- `/api/giris-iste`, kayıtlı adayın tekrar kaydı ve kurum giriş isteği
+  gerçek gönderim kabul edilene kadar tamamlanmaz; hata halinde 503 döner.
+  API anahtarları ve tek kullanımlık bağlantılar hata loguna yazılmaz.
+- Resend isteğinde idempotency key, zaman aşımı ve başarı yanıtında mesaj ID
+  kontrolü bulunur; e-posta **kabulü** teslim garantisi değildir.
+- `posta-test.js` mock üzerinden başarı/403/429/500/ağ hatası ve gizlilik
+  kontrolleri; `api-test.js` gönderim başarısızlığında gerçek API 503 testi.
+- Lokal test/örnek e-posta doğrulaması ve canlı anahtarla gönderim **farklı
+  adımlardır**; gerçek posta kutusuna gönderim henüz yapılmadı.
+- Kurulum: `docs/canli-posta.md`. Güvenlik, KVKK, hız sınırı,
+  deliverability ve canlı dağıtım kapıları hâlâ açık.
+
+---
+
 ## 2026-11-17 — Aralik beta hazirligi: canli yayin guvenlik kapisi (taslak)
 
 Kasım MVP / Aralık kontrollü beta çalışması başladı (bkz. GitHub issue #3).
