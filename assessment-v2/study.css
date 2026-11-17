@@ -1,0 +1,38 @@
+/* Facilitated usability research only. Use the same visual language as MVP3. */
+body{background:#f4f5ef}
+main{max-width:840px}
+.study-card{background:#fff;border:1px solid #dce2d7;border-radius:22px;
+ padding:clamp(20px,4vw,30px);margin:20px 0;box-shadow:0 8px 30px #224d3a0a}
+.study-card h2{margin-top:0}
+.study-card p{line-height:1.7}
+.study-field{display:flex;flex-direction:column;gap:7px;margin:18px 0}
+.study-field label{font-size:15px;font-weight:700}
+.study-field select,.study-field input{width:100%;max-width:440px;min-height:47px;
+ border:1px solid #b7c8b9;border-radius:11px;padding:10px;background:#fff;color:#253d35}
+.study-field select:focus-visible,.study-field input:focus-visible,
+.check-line input:focus-visible{outline:3px solid #e6b05d;outline-offset:2px}
+.check-line{display:flex;align-items:flex-start;gap:11px;margin:15px 0;font-size:15px}
+.check-line input{width:21px;height:21px;flex:none;margin-top:2px}
+.study-error{color:#973c2d;font-weight:650;min-height:18px}
+.study-warning{border-left:4px solid #c08c40;padding:10px 14px;
+ background:#fff8e9;color:#59452b;border-radius:4px}
+#session-progress{text-align:left;font-size:14px}
+#game-guidance{max-width:650px}
+#launch{margin:12px 0;min-height:48px}
+#receipt-state{font-weight:650;margin:14px 0}
+#survey-panel[hidden],#intro-panel[hidden],#session-panel[hidden],#done-panel[hidden]{display:none}
+#reason-row[hidden]{display:none}
+.study-bottom{margin-top:24px;padding:20px 0;border-top:1px solid #d6e1d6}
+#discard{background:#fff9f5;border-color:#e2baa8;color:#9a3d2b}
+#status{font-size:13px;color:#47624e}
+.small{font-size:13px;color:#576f64}
+button{min-height:44px}
+footer{margin-top:22px}
+@media(max-width:650px){
+ main{padding:16px}
+ header{margin-bottom:24px;align-items:start}
+ .study-card{margin:14px 0;padding:20px 16px}
+ .study-card .primary{display:block;text-align:center}
+ h1{font-size:clamp(31px,9vw,44px)}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
