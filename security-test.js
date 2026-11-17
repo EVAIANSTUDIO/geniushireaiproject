@@ -5,6 +5,7 @@ const { createGuvenlik, safeLogPath } = require('./server/guvenlik.js');
 const { createApp, canliYayinDenetimi } = require('./server/app.js');
 const CFG = require('./server/config.js');
 const veri = require('./server/db');
+const http = require('node:http');
 
 let n=0,f=0;
 const check=(x,why)=>{n++;if(!x){f++;console.log('  x '+why);}};
@@ -14,6 +15,21 @@ async function serve(config, run) {
   await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
   try {await run('http://127.0.0.1:'+server.address().port,server);}
   finally {await new Promise(ok=>server.close(ok)); db.kapat();}
+}
+
+/* Node fetch overrides Host to the destination socket. A real reverse proxy
+   sends an explicit public Host header, so test that with node:http. */
+function proxyRequest(url, opts) {
+  const o=opts||{};
+  return new Promise((resolve,reject)=>{
+    const r=http.request(url,{method:o.method||'GET',headers:o.headers||{}},response=>{
+      let data='';
+      response.on('data',chunk=>{data+=chunk;});
+      response.on('end',()=>resolve({status:response.statusCode,body:data}));
+    });
+    r.on('error',reject);
+    r.end(o.body);
+  });
 }
 
 (async()=>{
@@ -40,19 +56,19 @@ async function serve(config, run) {
     const path=base+'/api/health';
     const good={'host':'geniushire.example','x-forwarded-proto':'https','x-real-ip':'198.51.100.44'};
     check((await fetch(path)).status===400,'proxy olmadan production erisimi saglandi');
-    check((await fetch(path,{headers:{...good,'x-forwarded-proto':'http'}})).status===400,
+    check((await proxyRequest(path,{headers:{...good,'x-forwarded-proto':'http'}})).status===400,
       'HTTP istegi proxyden gecti');
-    check((await fetch(path,{headers:good})).status===200,'dogru proxy/TLS health engellendi');
+    check((await proxyRequest(path,{headers:good})).status===200,'dogru proxy/TLS health engellendi');
 
     const post=base+'/api/giris-iste';
     const payload={method:'POST',headers:{...good,'content-type':'application/json'},
       body:JSON.stringify({eposta:'unknown@example.org'})};
-    check((await fetch(post,payload)).status===403,'Origin olmadan POST production ortaminda kabul edildi');
-    check((await fetch(post,{...payload,headers:{...payload.headers,origin:'https://evil.example'}})).status===403,
+    check((await proxyRequest(post,payload)).status===403,'Origin olmadan POST production ortaminda kabul edildi');
+    check((await proxyRequest(post,{...payload,headers:{...payload.headers,origin:'https://evil.example'}})).status===403,
       'cross-origin POST kabul edildi');
-    check((await fetch(post,{...payload,headers:{...payload.headers,origin:'https://geniushire.example'}})).status===200,
+    check((await proxyRequest(post,{...payload,headers:{...payload.headers,origin:'https://geniushire.example'}})).status===200,
       'same-origin POST reddedildi');
-    check((await fetch(path,{headers:{...good,host:'evil.example'}})).status===400,
+    check((await proxyRequest(path,{headers:{...good,host:'evil.example'}})).status===400,
       'host header kontrol edilmiyor');
     const guard=createGuvenlik(prd);
     const mock=(addr,xreal)=>({socket:{remoteAddress:addr},headers:{'x-real-ip':xreal}});
