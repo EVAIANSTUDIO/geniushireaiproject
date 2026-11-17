@@ -21,7 +21,7 @@ function cookieJar() {
     get: () => c,
     set(res) {
       const all = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-      for (const s of all) if (s.startsWith('gh_aday=') || s.startsWith('gh=')) {
+      for (const s of all) if (s.startsWith('gh_jeton=')) {
         c = s.split(';')[0]; break;
       }
     }
