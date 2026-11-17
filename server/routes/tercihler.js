@@ -22,6 +22,7 @@ function sahip(req, dogrulanmis) {
 module.exports = function tercihlerRotalari(router) {
   router.get('/api/tercihlerim', (req, res) => {
     const a = sahip(req);
+    res.setHeader('Cache-Control', 'no-store');
     const r = req.gh.db.riza;
     respond.json(res, 200, {
       havuz: r.verdiMi(a.id, 'havuz'),
@@ -37,6 +38,7 @@ module.exports = function tercihlerRotalari(router) {
   /* Iki izin tek veritabani isleminde degisir: yarim kalmis tercih olmaz. */
   router.post('/api/tercihlerim', async (req, res) => {
     const a = sahip(req);
+    res.setHeader('Cache-Control', 'no-store');
     const g = await jsonOku(req, res);
     if (typeof g.havuz !== 'boolean' || typeof g.arastirma !== 'boolean')
       throw v.girdiHatasi('Iki tercih de boolean olarak verilmelidir.');
