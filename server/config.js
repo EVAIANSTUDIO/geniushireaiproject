@@ -44,7 +44,14 @@ module.exports = {
      GERÇEK ORTAMDA KAPALI OLMALI — açık kalırsa e-postayı bilen herkes girer. */
   girisBagiCevaptaDonsun: process.env.GH_GIRIS_BAGI_DONSUN !== '0',
 
-  /* Sahte gönderici */
+  /* Islem e-postasi. Lokalde sahte, canlida Resend REST kullanilir.
+     API anahtari ve dogrulanmis gonderen adresi yalnizca ortamdan gelir. */
+  postaSaglayici: process.env.GH_POSTA_SAGLAYICI || 'sahte',
+  resendApiKey: process.env.GH_RESEND_API_KEY || '',
+  postaGonderen: process.env.GH_POSTA_GONDEREN || '',
+  postaTimeoutMs: num(process.env.GH_POSTA_TIMEOUT_MS, 8000),
+
+  /* Sahte gönderici (yerel testler icin). */
   gondericiSessiz: process.env.GH_GONDERICI_SESSIZ === '1',
   sahteKutuSiniri: num(process.env.GH_SAHTE_KUTU, 50),
 
