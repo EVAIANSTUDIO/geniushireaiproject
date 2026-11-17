@@ -127,13 +127,41 @@ Yeni oynanabilir pilot:
   Hesap/e-posta istenmez, oyun olayları otomatik sunucuya gönderilmez.
   Sekme süresince yalnız oyun tamamlanma durumu tutulur; ham kayıt
   kullanıcı isterse JSON olarak indirilir.
-- `build.js` yalnız gerekli 10 pilot varlığını
+- `build.js` yalnız gerekli 14 oyun/UX pilot varlığını
   `dist/pilot/` içine koyar; altılı suite ve geliştirici testleri
   internete sunulmaz. Eski uygulama `/` altında bozulmadan kalır.
 - [MVP3 teknik kapsamı, seçilmeyen oyunlar ve uzman kapısı](docs/mvp3-oyun-karari.md).
   Bağımsız insan denemesi, erişilebilirlik ve psikometrik geçerlilik
   incelemesi **henüz yapılmadı**. Gerçek beta için canlı yayın engelleri
   sürüyor.
+
+## Klinik psikolog ilk görüşü sonrası M12 — UX çalışma hazırlığı
+
+Proje sahibi 17 Kasım'da klinik psikologdan **ilk bilimsel inceleme
+aşaması için olumlu karar** alındığını bildirdi. Onay kapsamı/sürümü ve
+yazılı belgesi henüz doğrulanmadığından oyunların HEXACO ölçtüğü veya
+işe uygunluğu bilimsel olarak değerlendirdiği iddia edilmez.
+
+- **Kontrollü yerel pilot yolu:**
+  `http://127.0.0.1:8787/pilot/study.html`
+  (`node build.js && node server.js` sonrasında).
+- 18+ gönüllülük kontrolü, üç oyun için altı dengelenebilir sıra,
+  oyun başına hedef açıklığı/kolaylık/eğlence soruları, ilk yardımsız
+  hamle, ipucu sayısı, tamamlanamama nedeni kaydı eklendi.
+- Oyun tamamlama kanıtı yalnız yerel doğrulanmış yeniden oynatma
+  sonucu ile taşınır. Yalnız sayısal sonuçlar sekmede tutulur;
+  e-posta, ad veya ham oyun eylem dizisi otomatik gönderilmez.
+  Rapor indirmek kullanıcının ayrı eylemidir.
+- Kullanıcı dosyayı araştırmacıyla paylaşırsa rastgele kod
+  kişiyle ilişkilendirilebileceğinden veri **takma adlı/pseudonymous**
+  kabul edilmelidir; hukuki aydınlatma ve uygun veri işleme şartları
+  tamamlanmadan gerçek kişilerin dosyaları toplanmamalıdır.
+- `node ops/analyze-ux.mjs /private/ux/*.json` komutu yalnız
+  yerel olarak toplu UX metrikleri üretir, tekil kimlikleri yazdırmaz.
+  Bu istatistikler *psikometrik geçerlilik* değildir.
+- [M12 insan pilotu ve ön kayıt taslağı](docs/m12-insan-pilot-protokolu.md),
+  [uzman onay izi](docs/uzman-onay-izi.md).
+  **Gerçek kullanıcı testleri henüz yapılmadı.**
 
 ## Gizlilik ve izinler (Kasım MVP)
 
@@ -178,7 +206,8 @@ Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
 `node db-test.js`, `node api-test.js`, `node uctan-uca-test.js`,
 `node posta-test.js`, `node belge-test.js`, `node privacy-test.js`,
 `node security-test.js`, `node backup-test.js`,
-`node assessment-v2/test-play.mjs`, `node assessment-v2/test-pilot.mjs` — ya da `node test.js api` gibi süzerek.
+`node assessment-v2/test-play.mjs`, `node assessment-v2/test-pilot.mjs`,
+`node assessment-v2/test-study.mjs` — ya da `node test.js api` gibi süzerek.
 
 - `dom-test.js` — jsdom ile akış, ekran geçişleri, oyun döngüsü, duraklatma,
   form doğrulaması, dil değişimi, görsel register ayrımı, JS hatası yokluğu.
@@ -191,6 +220,8 @@ Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
 - `privacy-test.js` — aydınlatma sürümü, ayrı izinler, geri çekme, kişisel veri erişimi ve silme.
 - `security-test.js` — 429 hız sınırı, proxy/TLS, Origin/Host kontrolü, güvenli loglama.
 - `assessment-v2/test-pilot.mjs` — üç oyunun 24 tohumlu tamamlama/replay, puansız kayıt ve HTTP izolasyonu.
+- `assessment-v2/test-study.mjs` — altı oyun sırası, UX anketi, bırakma, takma adlı export,
+  toplu analiz ve oynanış sonucu bütünlüğü.
 - `backup-test.js` — WAL veritabanından tutarlı anlık görüntü, SHA-256 manifest,
   bozulma tespiti ve ayrı dizine geri yükleme provası.
 - `db-test.js` — göç düzeni, kimlik/ölçüm ayrımı, metriklerin oturuma bağlılığı,
@@ -265,6 +296,9 @@ src/             ADAY arayüzü
 assessment-v2/   altı yeni oyun prototipi ve izole 3 oyunluk pilot
   pilot.html      üç oyunluk MVP arayüzü (ES modules)
   pilot-model.js  yalnız olgusal oyun gözlemi; kişilik motoru değil
+  study.html      18+ kontrollü UX anketli oyun akışı
+  study-model.js  altı denge sırası, veri kaydı ve doğrulama
+  study-analysis.js yalnız toplu, puansız UX analiz kodu (dağıtım dışı)
 
 panel/           KURUM paneli — adayın tarayıcısına inmez
   00-head.html   kabuk register (açık, beyaz-mavi, kurumsal)
