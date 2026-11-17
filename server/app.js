@@ -44,6 +44,31 @@ function acikOkumaDenetimi(host, kimlikVar) {
     '  Yerel geliştirme için GH_HOST=127.0.0.1 kullan.');
 }
 
+/* Canli ortama cikis kilidi: lokal demo ayarlari internete acilamaz.
+   Ters proxy 127.0.0.1'e baglansa bile GH_ENV=production bunu tetikler.
+   Gercek e-posta entegrasyonu su an YOK: varsayilan durumda yayin engellenir. */
+function canliYayinDenetimi(cfg, opts) {
+  const o = opts || {};
+  const ortam = o.ortam === undefined ? process.env.GH_ENV : o.ortam;
+  const agda = !loopbackMi(cfg.host);
+  if (ortam !== 'production' && !agda) return;
+
+  const sorunlar = [];
+  if (ortam !== 'production') sorunlar.push('agda yayina cikmak icin GH_ENV=production gerekli');
+  if (cfg.girisBagiCevaptaDonsun !== false) {
+    sorunlar.push('giris baglantisini API cevabinda dondurme: GH_GIRIS_BAGI_DONSUN=0');
+  }
+  if (cfg.guvenliCerez !== true) sorunlar.push('HTTPS cerezleri zorunlu: GH_GUVENLI_CEREZ=1');
+  let adres;
+  try { adres = new URL(cfg.tabanAdres); } catch { /* eksik veya gecersiz URL */ }
+  if (!adres || adres.protocol !== 'https:' ||
+      loopbackMi(adres.hostname)) {
+    sorunlar.push('gecerli herkese acik HTTPS taban adresi gerekli: GH_TABAN_ADRES');
+  }
+  if (o.gercekPosta !== true) sorunlar.push('sahte posta gondericisi canli ortamda kullanilamaz (A8)');
+  if (sorunlar.length) throw new Error('GeniusHire canli yayin engellendi:\n - ' + sorunlar.join('\n - '));
+}
+
 function createApp(opts) {
   const o = opts || {};
   if (!o.db) throw new Error('createApp: veritabanı bağlantısı zorunlu (opts.db)');
@@ -68,4 +93,4 @@ function createApp(opts) {
   return server;
 }
 
-module.exports = { createApp, createRoutes, acikOkumaDenetimi, loopbackMi };
+module.exports = { createApp, createRoutes, acikOkumaDenetimi, loopbackMi, canliYayinDenetimi };

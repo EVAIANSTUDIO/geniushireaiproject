@@ -1,0 +1,28 @@
+name: GeniusHire MVP checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [work/nov26-production-launch-gate]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-regression:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Install test dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Run GeniusHire full regression suite
+        run: npm test

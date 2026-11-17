@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 2026-11-17 — Aralik beta hazirligi: canli yayin guvenlik kapisi (taslak)
+
+Kasım MVP / Aralık kontrollü beta çalışması başladı (bkz. GitHub issue #3).
+Lokal demoda normal kabul edilen giriş bağlantısının API yanıtına dönmesi,
+güvensiz çerez, HTTP taban adresi ve sahte e-posta gönderimi gerçek adaylara
+açılan ortamda kabul edilmeyecek.
+
+- `server/app.js`: `canliYayinDenetimi` ile `GH_ENV=production` veya
+  ağda erişilebilir `GH_HOST` tespitinde ön kontrol; eksiklikte fail-closed.
+- `server.js`: bu kontrolün veritabanı açılmadan önce çalıştırılması.
+- `server-test.js`: güvenli lokal demo ve reddedilmesi gereken canlı
+  konfigürasyonlar için yedi regresyon kontrolü.
+- Gerçek e-posta sağlayıcısı henüz bağlı **değil**; sistemin canlı modda
+  açılmayı reddetmesi şu an **beklenen ve doğru davranış**.
+- Bu değişiklik ayrı PR'da. Tam test zinciri / cihaz testi henüz
+  yeniden çalıştırılmadı; merge veya yayın yapılmadı.
+
+---
+
 ## 2026-08-09 (düzeltme) — sihirli bağlantı aynı sayfadayken çalışmıyordu
 
 **Gerçek kullanımda bulundu, demo denenirken.** bugi paneli açtı, e-postasını
