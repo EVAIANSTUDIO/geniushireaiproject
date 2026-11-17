@@ -34,6 +34,27 @@ module.exports = function tercihlerRotalari(router) {
     });
   });
 
+  /* Iki izin tek veritabani isleminde degisir: yarim kalmis tercih olmaz. */
+  router.post('/api/tercihlerim', async (req, res) => {
+    const a = sahip(req);
+    const g = await jsonOku(req, res);
+    if (typeof g.havuz !== 'boolean' || typeof g.arastirma !== 'boolean')
+      throw v.girdiHatasi('Iki tercih de boolean olarak verilmelidir.');
+    const CFG = require('../config.js');
+    if (CFG.kvkkKati && g.metinSurumu !== CFG.rizaMetinSurumu)
+      throw v.girdiHatasi('Izin metni surumu guncel degil.', 400, 'riza_metni_eski');
+    const surum = v.metin(g.metinSurumu, 'metinSurumu', { enFazla: 40 })
+      || CFG.rizaMetinSurumu;
+    req.gh.db.islem(() => {
+      req.gh.db.riza.kaydet(a.id, 'havuz', g.havuz, surum);
+      req.gh.db.riza.kaydet(a.id, 'arastirma', g.arastirma, surum);
+    });
+    respond.json(res, 200, {
+      havuz: req.gh.db.riza.verdiMi(a.id, 'havuz'),
+      arastirma: req.gh.db.riza.verdiMi(a.id, 'arastirma')
+    });
+  });
+
   router.get('/api/verilerim', (req, res) => {
     const a = sahip(req, true);
     const v2 = req.gh.db.silme.disaAktar(a.id);
