@@ -9,12 +9,12 @@ const CFG = require('../config.js');
 const respond = require('../respond.js');
 
 module.exports = function health(req, res) {
-  respond.json(res, 200, {
-    ok: true,
-    service: CFG.service,
-    api: CFG.apiVersion,
-    node: process.version,
-    uptimeSec: Math.round(process.uptime()),
-    time: new Date().toISOString()
-  });
+  const payload = { ok: true, service: CFG.service, api: CFG.apiVersion,
+                    time: new Date().toISOString() };
+  /* Production health should not disclose runtime or process uptime. */
+  if (!CFG.production) {
+    payload.node = process.version;
+    payload.uptimeSec = Math.round(process.uptime());
+  }
+  respond.json(res, 200, payload);
 };
