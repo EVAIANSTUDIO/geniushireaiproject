@@ -12,6 +12,11 @@ module.exports = {
   /* Ağ */
   host: process.env.GH_HOST || '127.0.0.1',   // lokalde yalnız bu makine
   port: num(process.env.GH_PORT, 8787),
+  production: process.env.GH_ENV === 'production',
+  trustLocalProxy: process.env.GH_PROXY_LOCAL === '1',
+  /* Nginx is the public edge, Node binds to loopback only in production. */
+  backupDir: process.env.GH_BACKUP_DIR || '',
+  backupReadyRecord: process.env.GH_BACKUP_HAZIR_KAYDI || '',
 
   /* Statik sunum */
   root: process.env.GH_ROOT || path.join(__dirname, '..', 'dist'),
@@ -30,6 +35,11 @@ module.exports = {
   /* Sınırlar */
   bodyLimitBytes: num(process.env.GH_BODY_LIMIT, 256 * 1024),
   requestTimeoutMs: num(process.env.GH_REQ_TIMEOUT, 15000),
+  /* Per-process backstop. Real public IP enforcement happens at Nginx. */
+  rateWindowMs: num(process.env.GH_RATE_WINDOW_MS, 60000),
+  rateAuthMax: num(process.env.GH_RATE_AUTH_MAX, 30),
+  rateApiMax: num(process.env.GH_RATE_API_MAX, 400),
+  rateMaxKeys: num(process.env.GH_RATE_MAX_KEYS, 4096),
 
   /* Görev 5 tamamlandı: okuma uçları jeton istiyor, sunucu ağa açılabilir.
      (Ağa açmadan önce A7/A9 — TLS ve işletim sertleştirmesi — gerekir.) */
