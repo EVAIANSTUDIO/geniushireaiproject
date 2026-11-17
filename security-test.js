@@ -39,7 +39,7 @@ async function serve(config, run) {
   await serve(prd, async base=>{
     const path=base+'/api/health';
     const good={'host':'geniushire.example','x-forwarded-proto':'https','x-real-ip':'198.51.100.44'};
-    check((await fetch(path)).status===400,'proxy olmadan production'a erisim saglandi');
+    check((await fetch(path)).status===400,'proxy olmadan production erisimi saglandi');
     check((await fetch(path,{headers:{...good,'x-forwarded-proto':'http'}})).status===400,
       'HTTP istegi proxyden gecti');
     check((await fetch(path,{headers:good})).status===200,'dogru proxy/TLS health engellendi');
@@ -47,7 +47,7 @@ async function serve(config, run) {
     const post=base+'/api/giris-iste';
     const payload={method:'POST',headers:{...good,'content-type':'application/json'},
       body:JSON.stringify({eposta:'unknown@example.org'})};
-    check((await fetch(post,payload)).status===403,'Origin olmadan POST production'da kabul edildi');
+    check((await fetch(post,payload)).status===403,'Origin olmadan POST production ortaminda kabul edildi');
     check((await fetch(post,{...payload,headers:{...payload.headers,origin:'https://evil.example'}})).status===403,
       'cross-origin POST kabul edildi');
     check((await fetch(post,{...payload,headers:{...payload.headers,origin:'https://geniushire.example'}})).status===200,
