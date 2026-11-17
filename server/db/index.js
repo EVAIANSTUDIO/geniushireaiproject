@@ -22,6 +22,7 @@ function ac(yol, opts) {
   bag.aday   = require('./aday.js')(db);
   bag.oturum = require('./oturum.js')(db);
   bag.riza   = require('./riza.js')(db);
+  bag.aydinlatma = require('./aydinlatma.js')(db);
   bag.kimlik = require('./kimlik.js')(db);
   bag.kurum  = require('./kurum.js')(db);
   bag.silme  = require('./silme.js')(db, bag);
