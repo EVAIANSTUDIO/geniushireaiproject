@@ -27,6 +27,15 @@ module.exports = function kayitRotalari(router) {
     const g = await jsonOku(req, res);
     const db = req.gh.db;
 
+    /* Aydinlatma izni degil, hizmet oncesi gorunur ve surumlu bilgilendirmedir.
+       Production'da eski istemci/surumle kimlik veya e-posta TOPLANMAZ. */
+    const surum = g.aydinlatmaSurumu;
+    if (CFG.kvkkKati && (surum !== CFG.aydinlatmaSurumu || g.havuz !== undefined))
+      throw v.girdiHatasi('Guncel aydinlatma metni sunulmadi veya izin kayitla birlestirildi.',
+        400, 'aydinlatma_gerekli');
+    if (surum !== undefined && surum !== CFG.aydinlatmaSurumu)
+      throw v.girdiHatasi('Aydinlatma metni surumu guncel degil.', 400, 'aydinlatma_eski');
+
     const eposta = v.eposta(g.eposta);
     const varolan = db.aday.epostayla(eposta);
 
@@ -41,6 +50,7 @@ module.exports = function kayitRotalari(router) {
           mesaj: 'bu e-posta kayıtlı; giriş bağlantısı gönderildi'
         });
       }
+      if (surum) db.aydinlatma.kaydet(varolan.id, surum);
       rizayiIsle(db, varolan.id, g);
       return respond.json(res, 200, {
         adayId: varolan.id, yeniMi: false,
@@ -49,8 +59,12 @@ module.exports = function kayitRotalari(router) {
       });
     }
 
-    const aday = db.aday.olustur(eposta);
-    rizayiIsle(db, aday.id, g);
+    const aday = db.islem(() => {
+      const yeni = db.aday.olustur(eposta);
+      if (surum) db.aydinlatma.kaydet(yeni.id, surum);
+      rizayiIsle(db, yeni.id, g);
+      return yeni;
+    });
 
     const jeton = db.kimlik.jetonUret(aday.id, 'oyun', CFG.oyunJetonuOmruMs);
     kimlik.jetonuYaz(res, jeton, CFG.oyunJetonuOmruMs);
@@ -73,6 +87,8 @@ module.exports = function kayitRotalari(router) {
     const tur = v.metin(g.tur, 'tur', { zorunlu: true, enFazla: 20 });
     if (!db.riza.TURLER.includes(tur)) throw v.girdiHatasi('bilinmeyen rıza türü: ' + tur);
     if (g.verildi === undefined) throw v.girdiHatasi('verildi zorunlu');
+    if (CFG.kvkkKati && g.metinSurumu !== CFG.rizaMetinSurumu)
+      throw v.girdiHatasi('Izin metni surumu guncel degil.', 400, 'riza_metni_eski');
 
     const kayit = db.riza.kaydet(adayId, tur, v.mantiksal(g.verildi, 'verildi'),
       v.metin(g.metinSurumu, 'metinSurumu', { enFazla: 20 }) || CFG.rizaMetinSurumu);

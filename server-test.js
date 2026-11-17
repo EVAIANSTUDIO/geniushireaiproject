@@ -121,7 +121,8 @@ function head(s) { console.log('\n' + s); }
        'canli ortamda sahte e-posta gondericisi kabul ediliyor');
     ok(!hata({
       ...config, girisBagiCevaptaDonsun: false, guvenliCerez: true,
-      tabanAdres: 'https://geniushire.example'
+      tabanAdres: 'https://geniushire.example',
+      kvkkKati: true, hukukOnayiKaydi: 'test-approval'
     }, { ortam: 'production', gercekPosta: true }),
        'tum kosullar saglaninca canli yayin kilidi yanlis ret veriyor');
 

@@ -121,9 +121,12 @@ head('3) Akış');
 const email = d.getElementById('email');
 ok(!!email, 'e-posta alanı yok');
 email.value = 'bugra@example.com';
+ok(!!d.querySelector('a[href="gizlilik.html"]'),
+   'eposta kaydindan once aydinlatma sayfasi linki yok');
 click(byText('button', GH.t('welcome.start')));
 ok(GH.Screens.current === 'consent', 'rıza ekranına geçilmedi (' + GH.Screens.current + ')');
 ok(GH.App.profile.email === 'bugra@example.com', 'e-posta normalize edilip saklanmadı');
+ok(GH.API.kuyruk.every(x => x.ad !== 'kayit'), 'eposta izinlerden once kayit kuyruguna girdi');
 
 // hatalı e-posta geçmemeli
 GH.Screens.go('welcome');
@@ -136,12 +139,20 @@ d.getElementById('email').value = 'Bugra@Example.COM ';
 click(byText('button', GH.t('welcome.start')));
 ok(GH.App.profile.email === 'bugra@example.com', 'e-posta küçük harfe çevrilmedi');
 
+const researchCb = d.getElementById('research');
+ok(!!researchCb && researchCb.checked === false, 'arastirma riza kutusu varsayilan kapali degil');
 const poolCb = d.getElementById('pool');
 ok(!!poolCb, 'havuz rıza kutusu yok');
 poolCb.checked = true;
 click(byText('button', GH.t('consent.accept')));
 ok(GH.Screens.current === 'map', 'haritaya geçilmedi');
 ok(GH.App.profile.pool === true, 'rıza kaydedilmedi');
+ok(GH.App.profile.research === false, 'arastirma izni sessizce verildi');
+ok(GH.API.kuyruk.some(x => x.ad === 'kayit' && x.govde.aydinlatmaSurumu),
+   'guncel aydinlatma surumu kayit istegine eklenmedi');
+ok(GH.API.kuyruk.some(x => x.ad === 'tercihler' &&
+   x.govde.havuz === true && x.govde.arastirma === false),
+   'iki bagimsiz tercih tek islemde kayda hazirlanmadi');
 const consent = GH.Store.get('consent', null);
 ok(consent && consent.at && consent.textVersion, 'rıza kaydı tarih/sürüm içermiyor');
 
@@ -191,7 +202,8 @@ d.getElementById('stage').classList.remove('on');
 head('6) Form ve rapor');
 /* altı oyunun metriklerini sentetik doldur, forma geç */
 GH.Session.reset();
-for (const name of Object.keys(GH.METRICS)) GH.Session.put(name, 0.5 + (Math.random() - 0.5) * 0.6);
+/* Sabit veri: rasgele rol metni CI sonucunu dalgalandirmasin. */
+Object.keys(GH.METRICS).forEach((name, i) => GH.Session.put(name, 0.33 + (i % 7) * 0.052));
 for (const gname of GH.GAMES_ORDER) GH.Session.games[gname] = { ms: 1000 };
 GH.Screens.go('form');
 ok(GH.Screens.current === 'form', 'form ekranı açılmadı');

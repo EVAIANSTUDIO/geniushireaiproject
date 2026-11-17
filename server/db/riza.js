@@ -6,15 +6,16 @@
    Bu yüzden tablo YALNIZCA EKLENİR. Geri çekme de bir satırdır (verildi=0);
    eski satır güncellenmez, silinmez. Güncel durum = en son satır.
 
-   Tür sayısı kasten ikiyi geçmiyor (ROADMAP):
-     · testi yapmak ve raporu almak — hizmetin kendisi, ayrı kutu gerekmiyor
-     · 'havuz' — havuzda kalmak ve kurumlara önerilmek, isteğe bağlı */
+   Hizmetin kendisi ayrı açık rıza kutusu değildir. İki isteğe bağlı amaç:
+     · 'havuz' — kurumlar ile profil paylaşımı / önerilme
+     · 'arastirma' — oyun verisinin model doğrulaması için ikincil analizi.
+   Birine izin vermek diğerinin yerine geçmez; verilmemiş izin = hayır. */
 
 'use strict';
 
 const id = require('./id.js');
 
-const TURLER = ['havuz'];
+const TURLER = ['havuz', 'arastirma'];
 
 module.exports = function rizaRepo(db) {
 

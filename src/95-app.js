@@ -4,8 +4,11 @@
          -> rapor.
    İki aşamalı kayıt: D2 kararı. */
 
+GH.CFG.aydinlatmaSurumu = '2026-11-beta-1';
+GH.CFG.rizaSurumu = '2026-11-beta-1';
+
 GH.App = {
-  profile: { email: '', pool: false, name: '', city: '', edu: '', roles: [], sectors: [], status: '', phone: '', age: '' },
+  profile: { email: '', pool: false, research: false, name: '', city: '', edu: '', roles: [], sectors: [], status: '', phone: '', age: '' },
   report: null,
   dikkat: null,
   girisNotu: '',
@@ -50,6 +53,10 @@ GH.App = {
           GH.I18N.set(GH.I18N.lang === 'tr' ? 'en' : 'tr');
           GH.Screens.go(GH.Screens.current);
         }
+      }),
+      GH.el('button', {
+        class: 'btn ghost', type: 'button', text: GH.t('privacy.manage'),
+        onclick() { GH.Screens.go('tercihler'); }
       })
     ]);
   },
@@ -120,6 +127,11 @@ GH.App = {
       wrap.appendChild(GH.el('div', { class: 'card' }, [
         GH.el('h1', { text: GH.t('welcome.title') }),
         GH.el('p', { class: 'muted', text: GH.t('welcome.body') }),
+        GH.el('p', { class: 'small muted', text: GH.t('privacy.noticeSummary') }),
+        GH.el('p', {}, [GH.el('a', {
+          href: 'gizlilik.html', target: '_blank', rel: 'noopener noreferrer',
+          text: GH.t('privacy.noticeLink')
+        })]),
         GH.el('label', { for: 'email', text: GH.t('welcome.emailLabel') }),
         input,
         GH.el('p', { class: 'field-note', text: GH.t('welcome.emailNote') }),
@@ -130,9 +142,8 @@ GH.App = {
             const v = self.normEmail(input.value);
             if (!self.emailOk(v)) { err.textContent = GH.t('welcome.emailErr'); return; }
             self.profile.email = v;
-            /* E-posta ilk ekranda kuyruğa girer (D2: kaçış sebebi minimum).
-               Gönderim başarısız olsa bile akış durmaz. */
-            GH.API.ekle('kayit', { eposta: v });
+            /* E-posta gizlilik bilgisi ve iki bagimsiz tercih
+               sunulmadan ASLA sunucuya gonderilmez. */
             GH.Screens.go('consent');
           }
         })
@@ -144,6 +155,8 @@ GH.App = {
       const wrap = GH.el('div', {}, [self.topbar()]);
       const cb = GH.el('input', { type: 'checkbox', id: 'pool', style: 'width:auto;min-height:auto' });
       cb.checked = !!self.profile.pool;
+      const researchCb = GH.el('input', { type: 'checkbox', id: 'research', style: 'width:auto;min-height:auto' });
+      researchCb.checked = !!self.profile.research;
       wrap.appendChild(GH.el('div', { class: 'card' }, [
         GH.el('h2', { text: GH.t('consent.title') }),
         GH.el('p', { class: 'muted', text: GH.t('consent.body') }),
@@ -151,21 +164,120 @@ GH.App = {
           cb, GH.el('span', { text: GH.t('consent.pool') })
         ]),
         GH.el('p', { class: 'field-note', text: GH.t('consent.poolNote') }),
+        GH.el('label', { class: 'row', style: 'margin-top:14px' }, [
+          researchCb, GH.el('span', { text: GH.t('consent.research') })
+        ]),
+        GH.el('p', { class: 'field-note', text: GH.t('consent.researchNote') }),
+        GH.el('p', { class: 'muted small', text: GH.t('consent.optional') }),
         GH.el('button', {
           class: 'btn wide', type: 'button', text: GH.t('consent.accept'),
           onclick() {
             self.profile.pool = !!cb.checked;
-            GH.Store.set('consent', { pool: self.profile.pool, at: Date.now(), textVersion: GH.CFG.version });
-            /* Rıza tarihli ve sürümlü bir kayıttır; sunucuda da öyle durur. */
-            GH.API.ekle('riza', {
-              adayId: '@adayId', tur: 'havuz',
-              verildi: self.profile.pool, metinSurumu: GH.CFG.version
+            self.profile.research = !!researchCb.checked;
+            GH.Store.set('consent', {
+              pool: self.profile.pool, research: self.profile.research,
+              at: Date.now(), textVersion: GH.CFG.rizaSurumu
+            });
+            GH.API.ekle('kayit', {
+              eposta: self.profile.email,
+              aydinlatmaSurumu: GH.CFG.aydinlatmaSurumu
+            });
+            /* Ikisi tek atomik tercih istegi: hicbiri zorunlu degil. */
+            GH.API.ekle('tercihler', {
+              adayId: '@adayId', havuz: self.profile.pool,
+              arastirma: self.profile.research,
+              metinSurumu: GH.CFG.rizaSurumu
             });
             if (GH.API.durum.girisGerekli) { GH.Screens.go('giris'); return; }
             GH.Screens.go('map');
           }
         })
       ]));
+      return wrap;
+    });
+
+    GH.Screens.define('tercihler', function () {
+      const wrap = GH.el('div', {}, [self.topbar()]);
+      const status = GH.el('p', { class: 'field-note', text: GH.t('sync.bekliyor') });
+      const pool = GH.el('input', { type: 'checkbox', id: 'pref-pool', style: 'width:auto;min-height:auto' });
+      const research = GH.el('input', { type: 'checkbox', id: 'pref-research', style: 'width:auto;min-height:auto' });
+      const save = GH.el('button', { class: 'btn wide', type: 'button', text: GH.t('privacy.save'),
+        onclick: async function () {
+          if (!GH.API.durum.adayId) return;
+          save.disabled = true;
+          try {
+            const response = await GH.API.istek('/api/tercihlerim', {
+              havuz: !!pool.checked, arastirma: !!research.checked,
+              metinSurumu: GH.CFG.rizaSurumu
+            });
+            if (response.durum !== 200) throw new Error('kayit hatasi');
+            self.profile.pool = !!response.veri.havuz;
+            self.profile.research = !!response.veri.arastirma;
+            status.textContent = GH.t('privacy.saved');
+          } catch (e) {
+            status.textContent = GH.t('privacy.error');
+          } finally { save.disabled = false; }
+        }
+      });
+      save.disabled = true;
+      wrap.appendChild(GH.el('div', { class: 'card' }, [
+        GH.el('h2', { text: GH.t('privacy.manageTitle') }),
+        GH.el('p', { class: 'muted', text: GH.t('privacy.manageIntro') }),
+        GH.el('p', {}, [GH.el('a', { href: 'gizlilik.html', target: '_blank',
+          rel: 'noopener noreferrer', text: GH.t('privacy.noticeLink') })]),
+        GH.el('label', { class: 'row' }, [pool,
+          GH.el('span', { text: GH.t('consent.pool') })]),
+        GH.el('label', { class: 'row' }, [research,
+          GH.el('span', { text: GH.t('consent.research') })]),
+        status, save,
+        GH.el('button', { class: 'btn ghost', type: 'button', text: GH.t('privacy.back'),
+          onclick() { GH.Screens.go(GH.API.durum.adayId ? 'map' : 'welcome'); } })
+      ]));
+      const data = GH.el('div', { class: 'card' }, [
+        GH.el('h3', { text: GH.t('privacy.dataTitle') }),
+        GH.el('p', { class: 'small muted', text: GH.t('privacy.dataNote') }),
+        GH.el('button', { class: 'btn ghost', type: 'button', text: GH.t('privacy.export'),
+          onclick: async function () {
+            try {
+              const r = await GH.API.istek('/api/verilerim');
+              if (r.durum !== 200) throw new Error('giris');
+              const blob = new Blob([JSON.stringify(r.veri.veri, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url; a.download = 'geniushire-verilerim.json'; a.click();
+              URL.revokeObjectURL(url);
+            } catch (e) { status.textContent = GH.t('privacy.exportError'); }
+          }
+        }),
+        GH.el('button', { class: 'btn ghost', type: 'button', text: GH.t('privacy.delete'),
+          onclick: async function () {
+            if (window.prompt(GH.t('privacy.deleteConfirm')) !== 'HESABIMI SIL') return;
+            try {
+              const r = await GH.API.istek('/api/hesabimi-sil', { onay: 'HESABIMI SIL' });
+              if (r.durum !== 200 || !r.veri.silindi) throw new Error('silme');
+              GH.Store.clear();
+              GH.API.kuyruk = []; GH.API.durum = {};
+              GH.Session.reset();
+              self.profile.email = '';
+              self.profile.pool = false; self.profile.research = false;
+              GH.Screens.go('welcome');
+            } catch (e) { status.textContent = GH.t('privacy.deleteError'); }
+          }
+        })
+      ]);
+      wrap.appendChild(data);
+      if (!GH.API.durum.adayId) {
+        status.textContent = GH.t('privacy.manageUnauthorized');
+      } else {
+        GH.API.istek('/api/tercihlerim').then(r => {
+          if (GH.Screens.current !== 'tercihler') return;
+          if (r.durum !== 200) throw new Error('giris');
+          pool.checked = !!r.veri.havuz;
+          research.checked = !!r.veri.arastirma;
+          status.textContent = '';
+          save.disabled = false;
+        }).catch(() => { status.textContent = GH.t('privacy.error'); });
+      }
       return wrap;
     });
 

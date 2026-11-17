@@ -94,6 +94,19 @@ geçer. Gerekçe: SQLite yetmediği gün PostgreSQL'e geçiş tek dosyalık iş 
 
 ---
 
+### Kasım 2026 — aydınlatma / iki ayrı izin
+
+Adayın aydınlatılması bir açık rıza onayı değildir: bilginin sunulduğu
+metin sürümü ve anı `aydinlatma_kaydi` tablosunda ayrı tutulur.
+Adayın işveren havuzuna dahil edilmesi (`havuz`) ve ikincil bilimsel yöntem
+analizlerine katılımı (`arastirma`) farklı, isteğe bağlı ve tarihli
+kayıtlardır. İki izin de başlangıçta kapalıdır. Aday kendi oyunlarını
+oynayabilmek veya raporunu alabilmek için bu izinleri vermek zorunda değildir.
+Geri çekme, ölçüm verilerinin sonraki amaçlar için kullanılmasını etkilemeli;
+kimlikle bağlantılı verilerin tam silme talebi ayrıca doğrulanmış giriş ister.
+Metin, veri sorumlusu ve yurt dışına aktarım mekanizması hukuk danışmanı
+tarafından tamamlanmadan gerçek kişilere açılmamalıdır.
+
 ## Dosya yapısı
 
 ```
@@ -136,6 +149,7 @@ server/            sunucu modülleri (sıfır bağımlılık, node: yerleşikler
     oturum.js    POST /api/oturum, /api/rapor · GET /api/oturum/:id, /api/dogrula/:kod
     giris.js     POST /api/giris-iste, /api/giris, /api/cikis · GET /api/ben
     kurum.js     kurum uçlarının tamamı (ayrı kimlik zinciri)
+     tercihler.js aday izinleri, veri indirme ve dogrulanmis hesap silme
   db/            veri katmanı
     driver.js    SQLite'ı bilen TEK dosya  ← PostgreSQL geçişi burayı değiştirir
     index.js     veritabanının tek kapısı: ac() -> { aday, oturum, riza, silme }
@@ -144,9 +158,10 @@ server/            sunucu modülleri (sıfır bağımlılık, node: yerleşikler
     aday.js      kimlik tarafı + normalleştirme
     oturum.js    ölçüm, skor, rapor
     riza.js      tarihli/sürümlü rıza (yalnızca ekleme)
+     aydinlatma.js sunulan metnin surumlu denetim izi (riza degil)
     kimlik.js    tek kullanımlık giriş anahtarı + oturum jetonu (yalnız SHA-256 özeti)
     kurum.js     kurum, havuz, filtre, kısa liste, pozisyon — HAVUZ_SART burada
-    silme.js     KVKK silme = anonimleştir + bağı kopar
+     silme.js     KVKK silme: eski anonimlestirme ve dogrulanmis tam silme
     id.js        zaman sıralı iç ID, doğrulama kodu
     bolge.js     şehir -> bölge (yalnız anonim kayıt için kaba kova)
 data/              veritabanı dosyası — .gitignore'da, depoya girmez
@@ -156,6 +171,7 @@ bot-test.js        bot altı oyunu sonuna kadar oynar, metrikleri doğrular
 dom-test.js        akış + oyun döngüsü duman testi
 server-test.js     sunucu duman testi: uçlar, statik sunum, güvenlik, hatalar
 posta-test.js      gerçek/sahte posta taşıyıcı kontratı ve gizlilik testleri
+privacy-test.js    aydinlatma, bagimsiz izin, haklar ve tam silme testleri
 db-test.js         şema + veri modeli testi (bellekte çalışır, diske dokunmaz)
 api-test.js        API sözleşmesi testi — gerçek HTTP, bellekte veritabanı
 kal-test.js        M7 kalibrasyon hedefleri (dağılım makul mü)

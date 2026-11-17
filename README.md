@@ -36,7 +36,10 @@ Uçlar:
 | GET | `/` | arayüz |
 | GET | `/api/health` | sunucu ayakta mı |
 | POST | `/api/kayit` | e-posta ile ilk kayıt (+ isteğe bağlı havuz rızası) |
-| POST | `/api/riza` | rıza ver / geri çek — her ikisi de yeni kayıt |
+| POST | `/api/riza` | isteğe bağlı havuz/araştırma iznini ver / geri çek — her ikisi de yeni kayıt |
+| GET · POST | `/api/tercihlerim` | giriş yapmış adayın ayrı araştırma ve havuz tercihleri; toplu atomik güncelleme |
+| GET | `/api/verilerim` | doğrulanmış adayın kendi verilerini dışa aktarması |
+| POST | `/api/hesabimi-sil` | doğrulanmış adayın onaylı tam silme talebi |
 | POST | `/api/oturum` | 33 ham metrik; **skoru sunucu kendisi hesaplar** |
 | POST | `/api/profil` | oyunlardan sonraki kısa form |
 | POST | `/api/rapor` | raporu üret, halka açık doğrulama kodunu döndür |
@@ -85,6 +88,24 @@ Veritabanı **tek dosyadır** (`data/geniushire.db`, `.gitignore`'da). Yedek =
 o dosyayı kopyalamak. Ağ sürücüsü ya da bulut klasörü SQLite'ın dosya kilidini
 desteklemez; oralarda `GH_DB` ile yerel bir yol verilmeli.
 
+## Gizlilik ve izinler (Kasım MVP)
+
+- E-posta sunucuya yalnızca aday aydınlatma metnini gördükten ve iki bağımsız
+  tercih sunduktan sonra gönderilir. Aydınlatma sunum kaydı **rıza değildir**.
+- İki izin (`havuz`, `arastirma`) ayrı, varsayılan kapalı ve sürümlüdür.
+  Her ikisi reddedilse de aday kendi raporunu alabilir; profil paylaşımı yalnız
+  açık havuz rızası + doğrulanmış e-posta + geçerli oturumla olur.
+- İzin geri alma, profildeki **Gizlilik tercihlerim** alanından yapılır;
+  kayıtlar üzerine yazılmaz. Doğrulanmış girişle kişisel veri indirme ve
+  kimliğe bağlı verileri tam silme API'de ve arayüzde vardır.
+- [Aydınlatma taslağı](legal/gizlilik.html) ve
+  [hukuk inceleme kapıları](docs/kvkk-inceleme.md) henüz **onaylanmamıştır**.
+  Hukuk danışmanı veri sorumlusunu, aktarım kanalını ve saklama süresini
+  doğrulamadan gerçek kişisel veri toplanamaz.
+- Gerçek ortamda `GH_KVKK_KATI=1`, `GH_HUKUK_ONAY_KAYDI`, doğru aydınlatma
+  sürümü ve diğer production güvenlik kontrolleri zorunludur.
+  Üretim onay bayrağı **hukuki incelemenin yerine geçmez**.
+
 ## Gerçek e-posta gönderimi (Aralık beta hazırlığı)
 
 Yerel demo her zamanki gibi sahte posta kutusunu kullanır; testler dış servise
@@ -108,7 +129,7 @@ node test.js
 Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
 `node build.js`, `node dom-test.js`, `node bot-test.js`, `node server-test.js`,
 `node db-test.js`, `node api-test.js`, `node uctan-uca-test.js`,
-`node posta-test.js`, `node belge-test.js` — ya da `node test.js api` gibi süzerek.
+`node posta-test.js`, `node belge-test.js`, `node privacy-test.js` — ya da `node test.js api` gibi süzerek.
 
 - `dom-test.js` — jsdom ile akış, ekran geçişleri, oyun döngüsü, duraklatma,
   form doğrulaması, dil değişimi, görsel register ayrımı, JS hatası yokluğu.
@@ -118,6 +139,7 @@ Hepsi temiz geçmeden iş bitmiş sayılmaz. Tek tek de çalıştırılabilir:
 - `server-test.js` — sunucuyu rastgele bir portta kaldırır; `/api/health`,
   statik sunum, kök dışına çıkma koruması, 404/405 davranışı ve HEAD.
 - `posta-test.js` — Resend taşıyıcı hataları, gizli giriş bağlantısı ve API anahtarı sızıntı kontrolleri.
+- `privacy-test.js` — aydınlatma sürümü, ayrı izinler, geri çekme, kişisel veri erişimi ve silme.
 - `db-test.js` — göç düzeni, kimlik/ölçüm ayrımı, metriklerin oturuma bağlılığı,
   `null` metriğin korunması, rızanın sürümlü ve yalnızca eklenir olması ve
   **silme sonrası anonim kayıttan kişiye geri dönülemediği**. Bellekte çalışır.
