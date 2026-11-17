@@ -156,3 +156,21 @@ export function exportStudySession(session) {
     })),complete:true
   };
 }
+
+/* Researchers must validate downloaded files before local aggregation.
+   Reject added fields to ensure no text/identity is accidentally processed. */
+export function verifyStudyExport(payload) {
+  check(payload && payload.protocol===STUDY_VERSION &&
+    payload.recordKind==='pseudonymous-usability-feasibility-only' &&
+    payload.complete===true,'Wrong study export format');
+  const session={
+    version:payload.protocol,sessionId:payload.sessionId,
+    device:payload.device,orderIndex:payload.orderIndex,
+    order:payload.order,cursor:3,entries:payload.games
+  };
+  validateStudySession(session);
+  const canonical=exportStudySession(session);
+  check(JSON.stringify(canonical)===JSON.stringify(payload),
+    'Export contains unexpected properties or was modified');
+  return canonical;
+}
