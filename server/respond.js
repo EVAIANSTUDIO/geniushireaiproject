@@ -9,7 +9,7 @@ function send(res, status, headers, body) {
   const buf = Buffer.isBuffer(body) ? body : Buffer.from(body || '', 'utf8');
   res.writeHead(status, Object.assign({
     'Content-Length': buf.length,
-    'Cache-Control': CFG.cacheControl,
+    'Cache-Control': res.getHeader('Cache-Control') || CFG.cacheControl,
     'X-Content-Type-Options': 'nosniff'
   }, headers));
   res.end(buf);
