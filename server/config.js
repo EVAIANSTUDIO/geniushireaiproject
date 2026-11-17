@@ -22,7 +22,7 @@ module.exports = {
   dbPath: process.env.GH_DB || path.join(__dirname, '..', 'data', 'geniushire.db'),
 
   /* Rıza metninin sürümü — her rıza kaydına yazılır, KVKK ispat yükü bizde. */
-  rizaMetinSurumu: process.env.GH_RIZA_SURUM || '1',
+  rizaMetinSurumu: process.env.GH_RIZA_SURUM || '2026-11-beta-1',
   aydinlatmaSurumu: '2026-11-beta-1',
   kvkkKati: process.env.GH_KVKK_KATI === '1',
   hukukOnayiKaydi: process.env.GH_HUKUK_ONAY_KAYDI || '',
