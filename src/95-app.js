@@ -4,8 +4,11 @@
          -> rapor.
    İki aşamalı kayıt: D2 kararı. */
 
+GH.CFG.aydinlatmaSurumu = '2026-11-beta-1';
+GH.CFG.rizaSurumu = '2026-11-beta-1';
+
 GH.App = {
-  profile: { email: '', pool: false, name: '', city: '', edu: '', roles: [], sectors: [], status: '', phone: '', age: '' },
+  profile: { email: '', pool: false, research: false, name: '', city: '', edu: '', roles: [], sectors: [], status: '', phone: '', age: '' },
   report: null,
   dikkat: null,
   girisNotu: '',
@@ -50,6 +53,10 @@ GH.App = {
           GH.I18N.set(GH.I18N.lang === 'tr' ? 'en' : 'tr');
           GH.Screens.go(GH.Screens.current);
         }
+      }),
+      GH.el('button', {
+        class: 'btn ghost', type: 'button', text: GH.t('privacy.manage'),
+        onclick() { GH.Screens.go('tercihler'); }
       })
     ]);
   },
@@ -120,6 +127,11 @@ GH.App = {
       wrap.appendChild(GH.el('div', { class: 'card' }, [
         GH.el('h1', { text: GH.t('welcome.title') }),
         GH.el('p', { class: 'muted', text: GH.t('welcome.body') }),
+        GH.el('p', { class: 'small muted', text: GH.t('privacy.noticeSummary') }),
+        GH.el('p', {}, [GH.el('a', {
+          href: 'gizlilik.html', target: '_blank', rel: 'noopener noreferrer',
+          text: GH.t('privacy.noticeLink')
+        })]),
         GH.el('label', { for: 'email', text: GH.t('welcome.emailLabel') }),
         input,
         GH.el('p', { class: 'field-note', text: GH.t('welcome.emailNote') }),
@@ -130,9 +142,8 @@ GH.App = {
             const v = self.normEmail(input.value);
             if (!self.emailOk(v)) { err.textContent = GH.t('welcome.emailErr'); return; }
             self.profile.email = v;
-            /* E-posta ilk ekranda kuyruğa girer (D2: kaçış sebebi minimum).
-               Gönderim başarısız olsa bile akış durmaz. */
-            GH.API.ekle('kayit', { eposta: v });
+            /* E-posta gizlilik bilgisi ve iki bagimsiz tercih
+               sunulmadan ASLA sunucuya gonderilmez. */
             GH.Screens.go('consent');
           }
         })
@@ -144,6 +155,8 @@ GH.App = {
       const wrap = GH.el('div', {}, [self.topbar()]);
       const cb = GH.el('input', { type: 'checkbox', id: 'pool', style: 'width:auto;min-height:auto' });
       cb.checked = !!self.profile.pool;
+      const researchCb = GH.el('input', { type: 'checkbox', id: 'research', style: 'width:auto;min-height:auto' });
+      researchCb.checked = !!self.profile.research;
       wrap.appendChild(GH.el('div', { class: 'card' }, [
         GH.el('h2', { text: GH.t('consent.title') }),
         GH.el('p', { class: 'muted', text: GH.t('consent.body') }),
@@ -151,15 +164,29 @@ GH.App = {
           cb, GH.el('span', { text: GH.t('consent.pool') })
         ]),
         GH.el('p', { class: 'field-note', text: GH.t('consent.poolNote') }),
+        GH.el('label', { class: 'row', style: 'margin-top:14px' }, [
+          researchCb, GH.el('span', { text: GH.t('consent.research') })
+        ]),
+        GH.el('p', { class: 'field-note', text: GH.t('consent.researchNote') }),
+        GH.el('p', { class: 'muted small', text: GH.t('consent.optional') }),
         GH.el('button', {
           class: 'btn wide', type: 'button', text: GH.t('consent.accept'),
           onclick() {
             self.profile.pool = !!cb.checked;
-            GH.Store.set('consent', { pool: self.profile.pool, at: Date.now(), textVersion: GH.CFG.version });
-            /* Rıza tarihli ve sürümlü bir kayıttır; sunucuda da öyle durur. */
-            GH.API.ekle('riza', {
-              adayId: '@adayId', tur: 'havuz',
-              verildi: self.profile.pool, metinSurumu: GH.CFG.version
+            self.profile.research = !!researchCb.checked;
+            GH.Store.set('consent', {
+              pool: self.profile.pool, research: self.profile.research,
+              at: Date.now(), textVersion: GH.CFG.rizaSurumu
+            });
+            GH.API.ekle('kayit', {
+              eposta: self.profile.email,
+              aydinlatmaSurumu: GH.CFG.aydinlatmaSurumu
+            });
+            /* Ikisi tek atomik tercih istegi: hicbiri zorunlu degil. */
+            GH.API.ekle('tercihler', {
+              adayId: '@adayId', havuz: self.profile.pool,
+              arastirma: self.profile.research,
+              metinSurumu: GH.CFG.rizaSurumu
             });
             if (GH.API.durum.girisGerekli) { GH.Screens.go('giris'); return; }
             GH.Screens.go('map');
