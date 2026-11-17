@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 2026-11-17 — MVP görev 5: 3 oyunluk oynanabilir pilot ve skorlamasız kayıt
+
+- `assessment-v2` bağımsız mini-worlds v0.5 kaynakları ve tüm altı
+  oynanabilir döngüsü ayrı proje alanına taşındı; eski 6 oyun/HEXACO
+  motoru değişmedi.
+- Kullanıcıya açılan üçlü pilot: **Paket Merkezi**, **Birlik Atölyesi**,
+  **Keşif Serası**; 3 bölüm/oyun, izometrik sahne, dokunmatik/fare,
+  ilerleme, tekrar oynama ve ham kayıt indirme.
+- `pilot-model.js` ile yalnız olgusal eylem sayıları ve deterministik
+  replay doğrulama; HEXACO, iş uygunluğu, aday kimliği veya sıralama YOK.
+  Her olayın kalıcı kaydı otomatik yapılmaz, ağ üzerinden aktarılmaz;
+  sekme boyunca sadece tamamlanma bilgisi tutulur.
+- `build.js` whitelist ile yalnız 10 pilot varlığını
+  `dist/pilot/` dizinine kopyalar. Ana sayfa, eski sisteme dokunmadan
+  pilot bağlantısını gösterir.
+- Test zinciri: orijinal assessment/suite/test-play/test-server ve yeni
+  `test-pilot.mjs` (24 tohum × üç oyun, tam replay/erişim/puan yokluğu)
+  eklenip Node 22/24 CI ile çalıştırılır.
+- Ürün/validasyon kararı `docs/mvp3-oyun-karari.md` içinde;
+  insan oynanış testi, gerçek cihaz, bağımsız uzman/M12 doğrulaması
+  **henüz tamamlanmadı**. Halka açık işe alım/kişilik raporu YOK.
+
+---
+
 ## 2026-11-17 — MVP görev 4: proxy/TLS güvenliği ve SQLite yedek provası
 
 - Üretim sunucusu yalnızca **loopback Node + Nginx TLS reverse proxy**

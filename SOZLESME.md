@@ -107,6 +107,22 @@ kimlikle bağlantılı verilerin tam silme talebi ayrıca doğrulanmış giriş 
 Metin, veri sorumlusu ve yurt dışına aktarım mekanizması hukuk danışmanı
 tarafından tamamlanmadan gerçek kişilere açılmamalıdır.
 
+### Kasım 2026 — üç oyunluk yeni oynanabilir MVP pilotu
+
+Yeni `assessment-v2` prototipindeki altı fiziksel oyun, eski
+`src/40-hexaco.js` ve eski altı demo oyunundan TAMAMEN ayrıdır.
+Kullanıcı arayüzünde MVP3 olarak yalnız Paket Merkezi, Birlik Atölyesi
+ve Keşif Serası gösterilir. `pilot-model` kayıtları sıralama,
+kişilik puanı, HEXACO eşlemesi veya işe alım kararı üretmez;
+yalnız tamamlanan işlem/deneme sayıları, eylem dizisi ve
+deterministik replay eşleşmesini doğrular. Kullanıcıya bağlanan
+bir kayıt veya otomatik dış veri aktarımı yapılmaz; dışa aktarım
+ayrı bir tıklamadır. `build.js` yalnızca whitelist pilot
+assetlerini `dist/pilot/` içine alır; eski bütün altılı
+geliştirici prototipi bu alanın dışında kalır.
+Oyun mekaniklerinin insanla test edilmesi ve geçerlilik uzman
+onayı olmadan eski skor motoruna veri bağlanmaz.
+
 ### Kasım 2026 — canlı güvenlik ve yedekleme
 
 Üretimde Node yalnızca loopback'te çalışır ve güvenilir Nginx
@@ -140,6 +156,7 @@ src/               ADAY arayüzü — build.js ile dist/index.html'e birleşir
   90-report.js   arketip, boyut anlatısı, rol uyumu
   95-app.js      ekran akışı
 
+assessment-v2/    yeni somut oynanabilir oyunlar / izole 3 oyunluk MVP pilotu
 server.js          yerel sunucu giriş noktası — `node server.js`
 db-kur.js          boş veritabanını tek komutla kurar (göçleri uygular)
 server/            sunucu modülleri (sıfır bağımlılık, node: yerleşikleri)

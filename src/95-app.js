@@ -127,6 +127,11 @@ GH.App = {
       wrap.appendChild(GH.el('div', { class: 'card' }, [
         GH.el('h1', { text: GH.t('welcome.title') }),
         GH.el('p', { class: 'muted', text: GH.t('welcome.body') }),
+        GH.el('p', {}, [GH.el('a', {
+          href: '/pilot/pilot.html',
+          text: GH.t('welcome.pilot')
+        })]),
+        GH.el('p', { class: 'field-note', text: GH.t('welcome.pilotNote') }),
         GH.el('p', { class: 'small muted', text: GH.t('privacy.noticeSummary') }),
         GH.el('p', {}, [GH.el('a', {
           href: 'gizlilik.html', target: '_blank', rel: 'noopener noreferrer',
