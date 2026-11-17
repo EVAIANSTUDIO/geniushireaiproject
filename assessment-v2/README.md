@@ -1,5 +1,22 @@
 # GH AI V2.0 — Playable little worlds v0.5
 
+## M12 UX çalışması (klinik ilk görüş sonrasında)
+
+`node build.js && node server.js` ardından
+`http://127.0.0.1:8787/pilot/study.html` açılır.
+Burası üç oyunluk *kontrollü* kullanılabilirlik denemesidir:
+altı olası sıra, 18+ ve gönüllülük kontrolü, oyun sonrası üç kısa
+1–5 sorusu, yardımsız ilk hamle, ipucu ve tamamlanamama bilgisi.
+Çalışma, sekme dışına otomatik veri yollamaz; katılımcı
+sonuç dosyasını ancak isteyerek indirir. Veri takma adlı olabilir.
+
+`study-analysis.js` yalnız sunucu tarafında (dağıtım dışı)
+özetleyici yerel araçtır: `node ops/analyze-ux.mjs /private/ux/*.json`.
+İlk psikolog onayının kapsamı yazılı teyide muhtaçtır;
+kullanılabilirlik sonuçları psikometrik geçerlilik değildir.
+Veri toplama öncesi kurum-özel aydınlatma ve hukuki koşullar
+tamamlanmalıdır. [Protokol](../docs/m12-insan-pilot-protokolu.md).
+
 ## MVP3 ayrı ürün ön izlemesi — Kasım 2026
 
 Tam altı yeni oynanabilir oyun burada korunur. Ana GeniusHire build'i
