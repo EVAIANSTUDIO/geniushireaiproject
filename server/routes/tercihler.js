@@ -40,6 +40,8 @@ module.exports = function tercihlerRotalari(router) {
     const a = sahip(req);
     res.setHeader('Cache-Control', 'no-store');
     const g = await jsonOku(req, res);
+    if (g.adayId !== undefined && g.adayId !== a.id)
+      throw v.girdiHatasi('Bu kayda erisim yok.', 403, 'yetkisiz');
     if (typeof g.havuz !== 'boolean' || typeof g.arastirma !== 'boolean')
       throw v.girdiHatasi('Iki tercih de boolean olarak verilmelidir.');
     const CFG = require('../config.js');
