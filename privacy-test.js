@@ -157,7 +157,9 @@ function cookieJar() {
     const baseline = {
       ...CFG, host:'127.0.0.1', tabanAdres:'https://geniushire.example',
       girisBagiCevaptaDonsun:false, guvenliCerez:true,
-      kvkkKati:false, hukukOnayiKaydi:''
+      kvkkKati:false, hukukOnayiKaydi:'',
+      trustLocalProxy:true, backupDir:'/private/gh-backups',
+      backupReadyRecord:'backup-drill-tested'
     };
     function blocked(c) {
       try { canliYayinDenetimi(c,{ortam:'production',gercekPosta:true}); return false; }
