@@ -115,7 +115,7 @@ Bu bir yazılı çalışma raporu veya psikometrik geçerlilik kanıtı
 olarak sunulmaz; kapsam/sürüm ve önerilen yapı hipotezleri
 `docs/uzman-onay-izi.md` üzerinden belgelenecektir.
 
-Kontrollü UX arayüzü `assessment-v2/study.html` üzerinden,
+Kontrollü UX arayüzü `assessment-v2` içindeki çalışma ekranından,
 18+ ve gönüllü katılım seçiminden sonra üç oyunu altı
 dengelenebilir sıradan biriyle dener. Tamamlama, yardımsız
 ilk hamle, ipucu sayısı, anlaşılabilirlik/kolaylık/eğlence
